@@ -46,6 +46,7 @@ type ChatOpts<T> = {
   maxAttempts?: number;
   enableThinking?: boolean;
   stream?: boolean;
+  privateContent?: boolean;
 };
 
 type PostResult = { status: number; text: string; retryAfter?: number };
@@ -119,6 +120,9 @@ function describeFetchError(error: unknown): string {
 
 export async function chatJSON<T>(system: string, user: string, opts?: ChatOpts<T>): Promise<LlmResult<T>> {
   if (!llmConfigured()) return { ok: false, error: { code: "no_key" } };
+  const log = (message: string) => {
+    if (!opts?.privateContent) console.error(message);
+  };
   const timeoutMs = Math.max(1_000, opts?.timeoutMs ?? TIMEOUT_MS);
   const maxAttempts = Math.min(3, Math.max(1, opts?.maxAttempts ?? MAX_ATTEMPTS));
   const baseBody: Record<string, unknown> = {
@@ -141,7 +145,7 @@ export async function chatJSON<T>(system: string, user: string, opts?: ChatOpts<
   const switchToFallback = (): boolean => {
     if (opts?.model && baseBody.model !== structuredModel()) {
       baseBody.model = structuredModel();
-      console.error(`[llm] retrying with ${structuredModel()}`);
+      log(`[llm] retrying with ${structuredModel()}`);
       return true;
     }
     return false;
@@ -153,12 +157,12 @@ export async function chatJSON<T>(system: string, user: string, opts?: ChatOpts<
     } catch (error) {
       // Network error / timeout — retry while the caller's bounded attempt budget remains.
       const message = describeFetchError(error);
-      console.error(`[llm] attempt ${attempt}: fetch failed: ${message}`);
+      log(`[llm] attempt ${attempt}: fetch failed: ${message}`);
       if (attempt < maxAttempts) { switchToFallback(); await sleep(1500); continue; }
       return { ok: false, error: { code: "timeout" } };
     }
     if (response.status === 429) {
-      console.error(`[llm] attempt ${attempt}: 429 (retry-after ${response.retryAfter ?? "?"})`);
+      log(`[llm] attempt ${attempt}: 429 (retry-after ${response.retryAfter ?? "?"})`);
       if (attempt < maxAttempts) {
         switchToFallback();
         await sleep(Math.min((response.retryAfter || 2) * 1000, 5_000));
@@ -168,17 +172,17 @@ export async function chatJSON<T>(system: string, user: string, opts?: ChatOpts<
     }
     if (response.status === 400 && /response_format/i.test(response.text) && baseBody.response_format) {
       // Some models/versions reject json_object mode — retry once without it.
-      console.error(`[llm] attempt ${attempt}: 400 mentions response_format, retrying without it`);
+      log(`[llm] attempt ${attempt}: 400 mentions response_format, retrying without it`);
       delete baseBody.response_format;
       continue;
     }
     if (response.status >= 500 || response.status === 401 || response.status === 404) {
-      console.error(`[llm] attempt ${attempt}: http ${response.status} ${response.text.slice(0, 200)}`);
+      log(`[llm] attempt ${attempt}: http ${response.status} ${response.text.slice(0, 200)}`);
       if (attempt < maxAttempts) { switchToFallback(); await sleep(2000); continue; }
       return { ok: false, error: { code: "http", status: response.status } };
     }
     if (response.status !== 200) {
-      console.error(`[llm] attempt ${attempt}: http ${response.status} ${response.text.slice(0, 200)}`);
+      log(`[llm] attempt ${attempt}: http ${response.status} ${response.text.slice(0, 200)}`);
       return { ok: false, error: { code: "http", status: response.status } };
     }
     try {
@@ -192,7 +196,7 @@ export async function chatJSON<T>(system: string, user: string, opts?: ChatOpts<
         if (!parsed.success) {
           const issues = parsed.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`).join(" | ");
           const logContent = process.env.NODE_ENV === "production" ? JSON.stringify(content).slice(0, 200) : JSON.stringify(content);
-          console.error(`[llm] attempt ${attempt}: schema mismatch — top-level keys: ${JSON.stringify(Object.keys(data as object))} — content: ${logContent} — issues: ${issues.slice(0, 600)}`);
+          log(`[llm] attempt ${attempt}: schema mismatch — top-level keys: ${JSON.stringify(Object.keys(data as object))} — content: ${logContent} — issues: ${issues.slice(0, 600)}`);
           if (attempt < maxAttempts) {
             switchToFallback();
             // Keep JSON mode for repair attempts; shape normalization handles the
@@ -209,7 +213,7 @@ export async function chatJSON<T>(system: string, user: string, opts?: ChatOpts<
       return { ok: true, data };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      console.error(`[llm] attempt ${attempt}: response parse failed: ${message}`);
+      log(`[llm] attempt ${attempt}: response parse failed: ${message}`);
       if (attempt < maxAttempts) {
         switchToFallback();
         baseBody.temperature = Math.min(Number(baseBody.temperature ?? 0.9), 0.4);

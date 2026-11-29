@@ -1,0 +1,101 @@
+import "server-only";
+import { z } from "zod";
+import { personalStorySchema, reflectionNoteSchema, type Reflection } from "@/lib/personal-reflection";
+
+const projection = "id,story_id,choice_ids,revision,completed,reflection,reflection_version,reflection_status,reflection_started_at,reflection_attempts,reflection_note";
+const privateJourney = z.object({
+  id: z.uuid(),
+  story_id: z.uuid(),
+  choice_ids: z.array(z.string()).max(32),
+  revision: z.number().int(),
+  completed: z.boolean(),
+  reflection: z.unknown(),
+  reflection_version: z.number().nullable(),
+  reflection_status: z.enum(["idle", "generating", "ready", "failed"]),
+  reflection_started_at: z.string().nullable(),
+  reflection_attempts: z.number(),
+  reflection_note: reflectionNoteSchema.nullable(),
+});
+const storedStory = z.object({ id: z.uuid(), bundle: personalStorySchema });
+
+export type PrivateJourney = z.infer<typeof privateJourney>;
+
+export function reflectionStoreConfigured() {
+  return Boolean(process.env.SUPABASE_URL && (process.env.SUPABASE_PERSONAL_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY));
+}
+
+async function rest(path: string, method = "GET", body?: unknown) {
+  const key = (process.env.SUPABASE_PERSONAL_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY)?.trim();
+  const root = new URL(process.env.SUPABASE_URL ?? "");
+  if (!key || (root.protocol !== "https:" && !root.origin.startsWith("http://127.0.0.1:")) ||
+      root.username || root.password) throw new Error("Database unavailable");
+  const response = await fetch(root.origin + "/rest/v1/" + path, {
+    method,
+    headers: {
+      apikey: key,
+      ...(!key.startsWith("sb_secret_") && { Authorization: "Bearer " + key }),
+      "Content-Type": "application/json",
+      Prefer: "return=representation",
+    },
+    ...(body !== undefined && { body: JSON.stringify(body) }),
+    cache: "no-store",
+    signal: AbortSignal.timeout(8500),
+  });
+  if (!response.ok) throw new Error("Database unavailable");
+  return response.json() as Promise<unknown>;
+}
+
+const owner = (userId: string) => "user_id=eq." + encodeURIComponent(userId);
+
+export async function privateLibrary(userId: string) {
+  const [stories, journeys] = await Promise.all([
+    rest("personal_stories?select=id,bundle&" + owner(userId) + "&order=created_at.desc&limit=20"),
+    rest("personal_journeys?select=id,story_id,completed,reflection_status&" + owner(userId) + "&order=created_at.desc&limit=50"),
+  ]);
+  return {
+    stories: z.array(storedStory).parse(stories).map(({ id, bundle }) => ({
+      id, name: bundle.story.card.name, title: bundle.story.card.tagline,
+    })),
+    journeys: z.array(privateJourney.pick({ id: true, story_id: true, completed: true, reflection_status: true })).parse(journeys),
+  };
+}
+
+export async function loadPrivateStory(userId: string, id: string) {
+  const rows = await rest("personal_stories?select=id,bundle&id=eq." + id + "&" + owner(userId) + "&limit=1");
+  return z.array(storedStory).parse(rows)[0];
+}
+
+export async function loadPrivateJourney(userId: string, id: string) {
+  const rows = await rest("personal_journeys?select=" + projection + "&id=eq." + id + "&" + owner(userId) + "&limit=1");
+  const journey = z.array(privateJourney).parse(rows)[0];
+  if (!journey) return;
+  const story = await loadPrivateStory(userId, journey.story_id);
+  if (story) return { journey, bundle: story.bundle };
+}
+
+export async function createPrivateJourney(userId: string, storyId: string) {
+  if (!await loadPrivateStory(userId, storyId)) return;
+  const rows = await rest("personal_journeys?select=id", "POST", { user_id: userId, story_id: storyId });
+  return z.array(privateJourney.pick({ id: true })).parse(rows)[0];
+}
+
+export async function updatePrivateJourney(userId: string, id: string, patch: Record<string, unknown>, filter: Record<string, string> = {}) {
+  const query = new URLSearchParams({ select: projection, id: "eq." + id, ...filter });
+  const rows = await rest("personal_journeys?" + owner(userId) + "&" + query, "PATCH", patch);
+  return z.array(privateJourney).parse(rows)[0];
+}
+
+export async function claimReflection(userId: string, journeyId: string, version: number) {
+  return z.uuid().nullable().parse(await rest("rpc/claim_personal_reflection", "POST",
+    { owner_id: userId, journey_id: journeyId, requested_version: version }));
+}
+
+export async function finishReflection(userId: string, journey: PrivateJourney, report: Reflection | undefined) {
+  return updatePrivateJourney(userId, journey.id, {
+    reflection_status: report ? "ready" : "failed",
+    ...(report && { reflection: report }),
+  }, {
+    reflection_status: "eq.generating",
+    reflection_started_at: "eq." + journey.reflection_started_at,
+  });
+}

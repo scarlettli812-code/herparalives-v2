@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { sampleStory } from "@/content/stories/sample";
 import { storyCatalog } from "@/content/stories/catalog";
@@ -556,21 +557,8 @@ export default function Experience() {
             <br />
             放进另一段人生。
           </h1>
-          <p className="prose">
-            你的困惑将被改写为虚构角色，经过角色确认后，再走过 3–5 个关键岔路。
-          </p>
-          <div className="coach">
-            <h3>这扇门，还在准备中。</h3>
-            <p>
-              个人故事生成、脱敏处理和账号权益尚未接入，因此这里暂不收集你的现实困惑。
-            </p>
-            <p className="muted">
-              正式版五种碎片各一枚可兑换一次体验；每完成四条故事提供一次保底解锁。开发样篇不发放正式权益。
-            </p>
-          </div>
-          <button className="primary" onClick={() => go("hall")}>
-            去故事馆，体验她的人生 →
-          </button>
+          <p className="prose">在这里继续已经保存在账号里的私人故事，或回看走完的那段人生。</p>
+          <Link href="/personal-life" className="primary">打开我的平行人生</Link>
         </section>
       )}
       {view !== "home" && (
