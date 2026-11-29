@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { ReadingChoices, ReadingPassage } from "../story-reading";
+import StoryCard from "../story-card";
 import VortexScene from "../vortex-scene";
 import { useEffect, useState } from "react";
 import {
@@ -10,7 +12,7 @@ import type { PrivateJourney } from "@/server/personal-reflection-store";
 import LaunchPanel from "./launch-panel";
 import { DIMENSION_INFO, DIMENSIONS } from "@/lib/dimensions";
 import { INTENTIONS } from "@/lib/personal-creation";
-import PersonalReflection, { PersonalPortrait } from "./reflection";
+import PersonalReflection, { portraits } from "./reflection";
 
 type StoryEntry = { id: string; name: string; title: string };
 type JourneyEntry = Pick<PrivateJourney, "id" | "story_id" | "completed" | "reflection_status">;
@@ -127,7 +129,6 @@ export default function PersonalLibrary() {
     loaded.journey.reflection_status === "ready" ? validateReflection(loaded.journey.reflection, facts) : undefined;
   const lastStep = facts?.steps.at(-1);
   const activeChapter = facts?.next && story?.chapters[facts.next.chapterIndex];
-  const sceneIndex = loaded?.journey.scene_index ?? 0;
   const feedbackDue = loaded && lastStep && loaded.journey.last_feedback < loaded.journey.revision;
   async function saveReading(action: Record<string, unknown>) {
     if (!loaded) return;
@@ -188,8 +189,10 @@ export default function PersonalLibrary() {
       </div>}
       {loaded && story && facts && (
         feedbackDue ? <section className="reader pl-reader">
-          <p className="eyebrow">{lastStep.chapter} · 这个选择</p>
-          <h1>{lastStep.option.text}</h1>
+          <h1>{lastStep.chapter}</h1>
+          <div className="coach" aria-live="polite">
+          <p className="eyebrow">选择之后 · {DIMENSION_INFO[lastStep.option.dimension].label}</p>
+          <h3>{lastStep.option.text}</h3>
           <p className="prose">{lastStep.option.outcome || lastStep.option.reason}</p>
           {lastStep.option.outcome && <p>{lastStep.option.reason}</p>}
           <dl className="pl-brief">
@@ -201,6 +204,7 @@ export default function PersonalLibrary() {
           <button className="primary" disabled={pending} onClick={() => perform(async () => {
             await saveReading({ action: "feedback" });
           })}>继续这段人生</button>
+          </div>
         </section> : reviewDue && lastStep ? <section className="reader pl-reader">
           <p className="eyebrow">章末回望</p><h1>{lastStep.chapter}</h1>
           <ul>{facts.steps.filter((step) => step.chapterId === lastStep.chapterId).map(({ option }) =>
@@ -237,16 +241,35 @@ export default function PersonalLibrary() {
             const result = await request<{ journey: PrivateJourney }>({ action: "note", journeyId: loaded.journey.id, note });
             setLoaded((existing) => existing && { ...existing, journey: result.journey });
           }} />
-        : !loaded.journey.started ?<section className="reader pl-reader pl-start">
-          <PersonalPortrait bundle={loaded.bundle} /><h1>{story.card.name} · {story.card.tagline}</h1>
-          <p>{story.card.theme} · 预计 {story.card.minutes} 分钟 · {story.chapters.length} 章</p><p className="prose">{story.situation.who}</p><p className="prose">{story.situation.wants}</p><p className="pl-muted">{loaded.bundle.explorationTheme}</p>
+        : !loaded.journey.started ? <section className="reader pl-reader">
+          <p className="eyebrow">在故事开始之前</p>
+          <h1>先认识一下，{story.card.name}。</h1>
+          <div className="pl-story-intro">
+            <StoryCard
+              entry={{ story: { ...story, card: { ...story.card, portrait: portraits[loaded.bundle.portrait] } }, categories: [] }}
+              drawn={false}
+              index={0}
+              startLabel="走进她的人生"
+              startDisabled={pending}
+              onStart={() => perform(async () => {
+                await saveReading({ action: "enter", consent: generateOnCompletion });
+              })}
+            />
+            <div>
+              <p className="notice">原创虚构人物 · AI 辅助创作</p>
+              <p className="prose">{story.situation.who}</p>
+              <h3>她想要什么</h3>
+              <p className="prose">{story.situation.wants}</p>
+              <div className="situation-grid">
+                <div><h3>手里的资源</h3>{story.situation.resources.map((item) => <p key={item}>＋ {item}</p>)}</div>
+                <div><h3>现实的限制</h3>{story.situation.constraints.map((item) => <p key={item}>· {item}</p>)}</div>
+              </div>
+            </div>
+          </div>
           <label className="pl-consent"><input type="checkbox" checked={generateOnCompletion}
             onChange={(event) => setGenerateOnCompletion(event.target.checked)} />
             完成故事后生成深度回望。同意把已确认的脱敏主题、虚构故事和本局路径发送至当前 AI 服务。
           </label>
-          <button className="primary" disabled={pending} onClick={() => perform(async () => {
-            await saveReading({ action: "enter", consent: generateOnCompletion });
-          })}>走进她的人生</button>
         </section> : facts.next && activeChapter && <section className="reader pl-reader">
           <div className="reader-meta">
             <span>第 {facts.next.chapterIndex + 1} 章 / 共 {story.chapters.length} 章 · 岔路 {facts.steps.filter(({ chapterId }) => chapterId === activeChapter.id).length + 1}</span>
@@ -257,31 +280,17 @@ export default function PersonalLibrary() {
           </div>
           <div className="progress" aria-hidden="true"><i style={{ width: `${(facts.points.length - 1) / story.chapters.length * 100}%` }} /></div>
           <h1>{activeChapter.title}</h1>
-          {sceneIndex === 0 && facts.next.fork.echoes.filter(({ ifFlag }) => flags.has(ifFlag)).map(({ ifFlag, text }) => <p className="echo" key={ifFlag}>↳ {text}</p>)}
-          {sceneIndex < facts.next.fork.scenes.length ? <>
-            <p className="prose">{facts.next.fork.scenes[sceneIndex]}</p>
-            <button className="primary" disabled={pending} onClick={() => perform(async () => {
-              await saveReading({ action: "scene", index: sceneIndex + 1 });
-            })}>
-              {sceneIndex + 1 === facts.next.fork.scenes.length ? "走到这个岔路口" : "下一幕"}
-            </button>
-          </> : <>
-            <p className="choice-prompt">{facts.next.fork.prompt}</p>
-            <div className="options pl-options">
-            {facts.next.fork.options.map((option, index) => <button key={option.id} disabled={pending}
-              onClick={() => perform(async () => {
-                const journey = await saveReading({ action: "choose", choiceId: option.id });
-                if (!journey?.completed || !journey.reflection_consent) return;
-                try {
-                  await request({ action: "generate", consent: true, journeyId: journey.id });
-                  const updated = await request<Loaded>(undefined, journey.id);
-                  setLoaded((current) => current?.journey.id === updated.journey.id &&
-                    current.journey.last_feedback === updated.journey.last_feedback ? updated : current);
-                } catch { /* The basic reflection stays available and offers a retry. */ }
-              })}><span>0{index + 1}</span>{option.text}<b aria-hidden="true">↗</b></button>)}
-            </div>
-            <p className="muted small">每个选择都有获得，也有代价。</p>
-          </>}
+          <ReadingPassage fork={facts.next.fork} flags={flags} font={font} />
+          <ReadingChoices fork={facts.next.fork} disabled={pending} onChoose={(option) => perform(async () => {
+            const journey = await saveReading({ action: "choose", choiceId: option.id });
+            if (!journey?.completed || !journey.reflection_consent) return;
+            try {
+              await request({ action: "generate", consent: true, journeyId: journey.id });
+              const updated = await request<Loaded>(undefined, journey.id);
+              setLoaded((current) => current?.journey.id === updated.journey.id &&
+                current.journey.last_feedback === updated.journey.last_feedback ? updated : current);
+            } catch { /* The basic reflection stays available and offers a retry. */ }
+          })} />
         </section>
       )}
       </div>

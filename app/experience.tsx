@@ -5,6 +5,7 @@ import { sampleStory } from "@/content/stories/sample";
 import { storyCatalog } from "@/content/stories/catalog";
 import GameMenu from "./game-menu";
 import StoryHall from "./story-hall";
+import { ReadingChoices, ReadingPassage } from "./story-reading";
 import VortexScene from "./vortex-scene";
 import MySpace from "./my-space";
 import LoginOverlay from "./login-overlay";
@@ -431,32 +432,9 @@ export default function Experience() {
             />
           </div>
           <h1>{readerChapter.title}</h1>
-          {fork.echoes
-            .filter((e) => flags.has(e.ifFlag))
-            .map((e) => (
-              <p key={e.ifFlag} className="echo">
-                ↳ {e.text}
-              </p>
-            ))}
-          <div className="prose" style={{ fontSize: font }}>
-            {fork.scenes.map((s) => (
-              <p key={s}>{s}</p>
-            ))}
-          </div>
+          <ReadingPassage fork={fork} flags={flags} font={font} />
           {!feedback ? (
-            <>
-              <p className="choice-prompt">{fork.prompt}</p>
-              <div className="options">
-                {fork.options.map((o, i) => (
-                  <button key={o.id} onClick={() => setFeedback(o)}>
-                    <span>0{i + 1}</span>
-                    {o.text}
-                    <b>↗</b>
-                  </button>
-                ))}
-              </div>
-              <p className="muted small">每个选择都有获得，也有代价。</p>
-            </>
+            <ReadingChoices fork={fork} onChoose={setFeedback} />
           ) : (
             <div className="coach" aria-live="polite">
               <p className="eyebrow">

@@ -28,6 +28,23 @@ export function simulatedGeneration(index: number) {
     "对方把原方案重新读了一遍，她停下来问，谁可以在她没空时接住下一步。",
     "隔了一周，她把新日程贴到门后，给第二天的自己留出了一段空白。",
   ];
+  const openingPassages = [
+    [
+      "闭馆广播响到一半，许知遥把还书台上最后一本书推回柜里。陆晴没走，从帆布包里抽出两张纸。一张是下个月的排班表，一张是旧车站周末阅读点的征集通知。",
+      "「对方想先试四周，」陆晴说，「你做过儿童阅读活动，他们问你愿不愿意带。」知遥低头一算，四个周六有三个和馆里的班撞上。排班表上，那三个格子都印着她的名字。",
+      "门锁已经响了一声，她没急着把纸折起来。她想先知道，这四周里有没有哪个下午可以由自己安排。",
+    ],
+    [
+      "周岑洗完杯子，回到桌边，发现沈禾把两张房屋平面图压在她的绘图板下。靠窗的小房间被圈了起来，旁边写着「你画画」。",
+      "她上周刚签下工作室的续租协议。每天九点，她会走过去画两个小时，有时一句话也不说。沈禾没有问起过那两个小时，大概只知道她周五要交一张稿。",
+      "「房东明天要答复，」沈禾说。周岑拉开椅子，把自己的日程放在两张图旁边。",
+    ],
+    [
+      "最后一班车开走后，沈未央把站台上卷边的线路图往里压了压。撤站告示贴在旁边，写着月底生效。远处还有人往这边来，她隔着栏杆喊了一声，告诉对方去哪个路口等。",
+      "程宁等她换完班才把新线路的试点表递过来。沿线有三个站坡道太陡，程宁说，设计图上量不出来，有没有人能跟着车跑一趟。",
+      "沈未央翻了一下排班表。她当然知道哪个坡最陡。她还知道，自己这两周唯一空下来的时间是周日早上。",
+    ],
+  ];
   const endingCopy = [
     ["把边界写进日程", `她继续维持${c.anchor}，也给${c.project}安排一次月底回看。留出的时间让她能继续试，但做出来的范围会比原来小。`],
     ["把事情交给两个人", `她与${c.partner}约定轮换，把复杂的工作交出去一部分。这个分工能否撑过最忙的那一周，还需要观察。`],
@@ -66,7 +83,8 @@ export function simulatedGeneration(index: number) {
     id: `chapter-${chapterIndex + 1}`, title, coach: {},
     coachDefault: "这一章里，她改变了时间的安排。条件清楚之后，哪一个需要变得更容易被看见？",
     forks: graphContract(chapterIndex).map(({ id, options }, forkIndex) => ({
-      id, scenes: forkIndex === 0 ? [c.setting, events[chapterIndex]]
+      id, scenes: chapterIndex === 0 && forkIndex === 0 ? openingPassages[index]
+        : forkIndex === 0 ? [events[chapterIndex]]
         : [`${c.partner}推过一张空白的值班纸。她把${c.project}的截止时间抄到右上角，留着下面几行继续商量。`],
       echoes: chapterIndex > 0 && forkIndex === 0 ? graphContract(chapterIndex - 1)[3].options.map(({ sets }, i) =>
         ({ ifFlag: sets[0], text: `上周的安排还有一点余波。${consequences[3][i]}` })) : [],
