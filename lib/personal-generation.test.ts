@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { simulatedGeneration } from "../scripts/fixtures/personal-generation-cases.ts";
-import { buildReflectionFacts } from "./personal-reflection.ts";
+import { buildReflectionFacts, personalStorySchema } from "./personal-reflection.ts";
 import { assemblePersonalStory, blueprintSchema, chapterOutputSchema, validChapter } from "./personal-generation.ts";
-import { needsSafetySupport, redact } from "./personal-creation.ts";
+import { confirmedCreation, needsSafetySupport, redact } from "./personal-creation.ts";
+import { storySchema } from "./story-schema.ts";
 import { drawOptions, INSPIRATION_CARDS } from "./personal-ritual.ts";
 
 test("all funded story formats have five chapters, with branch, merge and five reachable endings", () => {
@@ -58,4 +59,31 @@ test("common identifiers are scrubbed and explicit immediate risk is intercepted
   assert.equal(redact("邮箱 t123@example.cn，电话：13812345678。"), "邮箱 ［已隐去］，［已隐去］。");
   assert.equal(needsSafetySupport("我想今天结束自己的生命"), true);
   assert.equal(needsSafetySupport("我想今天结束这份工作"), false);
+});
+
+
+test("public stories reject negative dimensions while generated and saved personal stories keep them", () => {
+  const { creation, blueprint, chapters } = simulatedGeneration(0);
+  const bundle = assemblePersonalStory("signed-private", creation, blueprint, chapters);
+  assert.equal(storySchema.safeParse(bundle.story).success, false);
+  assert.equal(personalStorySchema.parse(bundle).story.chapters[0].forks[0].options[0].deltas.stability, -1);
+});
+
+test("generation saves confirmed fictional details and keeps the audited opening intact", () => {
+  const { creation, blueprint, chapters } = simulatedGeneration(0);
+  const raw = "用户原话中提及只为本轮澄清而写的内容";
+  const confirmed = confirmedCreation({
+    ...creation,
+    sourceSituation: raw,
+    dialogue: [{ question: "什么时候发生的？", answer: raw }],
+    lifeNotes: { ...creation.lifeNotes, bonds: raw },
+    profile: { ...creation.profile, situation: "虚构的她考虑离开家乡。联系方式 sample@example.test。" },
+  });
+  assert.equal(confirmed.sourceSituation, "虚构的她考虑离开家乡。联系方式 ［已隐去］。");
+  assert.equal(confirmed.dialogue.length, 0);
+  assert.equal(confirmed.lifeNotes.bonds, "");
+  assert.doesNotMatch(JSON.stringify(confirmed), new RegExp(raw));
+  const bundle = assemblePersonalStory("approved-opening", confirmed, blueprint, chapters);
+  assert.equal(bundle.story.card.tagline, blueprint.title);
+  assert.deepEqual(bundle.story.chapters[0].forks[0].scenes, chapters[0].forks[0].scenes);
 });

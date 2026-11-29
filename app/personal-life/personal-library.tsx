@@ -323,7 +323,8 @@ export default function PersonalLibrary({ demo = false }: { demo?: boolean }) {
             </StoryReader>
           )}
           {screen === "chapter" && lastStep && reviewed && (
-            <StoryChapterReview chapter={reviewed} name={story.card.name} choices={facts.steps.map(({ option }) => option)}
+            <StoryChapterReview chapter={reviewed} chapterIndex={story.chapters.indexOf(reviewed)}
+              name={story.card.name} choices={facts.steps.map(({ option }) => option)}
               finished={Boolean(facts.ending)} disabled={pending} onContinue={() => perform(async () => {
                 await saveReading({ action: "review" });
               })}>

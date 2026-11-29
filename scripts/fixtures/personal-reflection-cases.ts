@@ -30,7 +30,7 @@ const outward: Reflection = {
   ],
   trendInterpretation: {
     dimensions: ["achievement", "self"], chapters: ["chapter-3", "chapter-4", "chapter-5"],
-    text: "项目与科普把第三章的成就推向阶段高点，自我处境却同时降到低处。第四章她回家、赴约并听导师细说变化，角色的自我处境开始回升。放缓一部分向外的投入，给了她重新感受自己的机会。结局的工作选择仍使自我低于起点，值得留意的是，它能靠偶尔回家修复，还是需要固定留下真正可支配的时间。",
+    text: "项目与科普让成就在第三章明显增加，自我维度在这一章持平。第四章她回家、赴约并听导师说起自己的变化，自我维度才出现变化。这段时间差值得留意：工作推进得快的时候，她能通过哪些事重新感受自己的需要？",
   },
   insights: [
     { title: "她保护的是让人更早得到帮助的机会", analysis: "第一章的单独再问让一个人说出犹豫。第三章面对批评仍继续写，也让一些读者知道该去筛查。换了工作尺度，她仍在处理同一个问题：为什么一个人明明需要帮助，却迟迟走不进来？", otherReading: "继续写也可能是她在尝试一种新职业角色。是否愿意根据读者反馈调整，比单次坚持更能区分这两种解释。", evidence: ["ch1a-quiet-ask", "ch3c-keep-writing", "CH-3C:outcome"] },
@@ -56,19 +56,19 @@ const outward: Reflection = {
 
 const boundary: Reflection = {
   reflectionTitle: "她给责任留了一条做得长久的线",
-  narrativeSummary: "陈映真希望认真看完诊室里的人。她把临床放在主要位置，对可以提供的支持给出清楚边界，结局依旧把问题一个个问完。她得到的是可重复的一天，也让一些人等不到预期中的扩张。她留下的疑问很具体：今天守住的节奏，是感到踏实，还是以后会希望曾经试着迈出去？",
+  narrativeSummary: "陈映真希望认真看完诊室里的人。她把临床放在主要位置，把需要系统筛查的人转介出去，并说明遇到困难还能回来，结局依旧把问题一个个问完。她得到的是可重复的一天，也让一些人等不到预期中的扩张。她留下的疑问很具体：今天守住的节奏，是感到踏实，还是以后会希望曾经试着迈出去？",
   turningPoints: [
     { choiceId: "ch2b-book-tomorrow", meaning: "第一次当面承认当天已经排满。患者的失望发生了，她也感受到了对方的理解。" },
-    { choiceId: "ch3b-boundary", meaning: "提供预约和解释，把决定权留给病人。病人两周后回来，使边界有了一个具体的后续结果。" },
+    { choiceId: "ch3b-clinic-refer", meaning: "她写下筛查门诊的路线和时间，并说明约不上可以回来找她。女人带着纸条离开，后来的结果仍不确定。" },
     { choiceId: "ch5b-hold", meaning: "即使别人可能接手项目，她仍承认自己的容量。她愿意为持续做好承担错失机会的可能。" },
   ],
   trendInterpretation: {
     dimensions: ["stability", "self"], chapters: ["chapter-4", "chapter-5"],
-    text: "安稳持续增加，自我在前四章仍不断回落。到第五章，她明确说自己能做好多少，自我才回升一部分。稳定的日程能让工作继续，但照顾自己的判断和需要，可能仍需要一次明确的表达。",
+    text: "安稳每章都在增加，自我在第四章持平，到第五章才有明显变化。她明确说自己能做好多少，这是她从安排工作走到表达自己容量的一个时刻。",
   },
   insights: [
-    { title: "界限有两种功能", analysis: "把加号安排到第二天，保护的是她当时能提供的照料质量。把最终决定留给病人，保护的是对方自己决定的空间。相似的拒绝背后是两种不同的责任。", otherReading: "她也可能只是随情境调整。两条证据不支持为她贴上擅长界限的标签。", evidence: ["ch2b-book-tomorrow", "ch3b-boundary", "CH-3B:outcome"] },
-    { title: "把控制交出去，并没有结束关系", analysis: "第三章她提出自己能帮什么，病人两周后自己来了。第四章她承认没有余力立即修复，朋友说仍然在。两次有对方的主动回应，说明关系也可以靠彼此留有余地而延续。", otherReading: "也可能是已有信任在起作用。没有这些关系条件，相同表达未必得到同样回应。", evidence: ["ch3b-boundary", "CH-3B:outcome", "ch4c-admit", "CH-4C:outcome"] },
+    { title: "界限有两种功能", analysis: "把加号安排到第二天，保护的是她当时能提供的照料质量。把路线、时间和回来的办法留给病人，让对方还有决定下一步的空间。相似的拒绝背后是两种不同的责任。", otherReading: "她也可能是在根据现有服务条件做安排。两次选择里，她都留下了一个可执行的后续。", evidence: ["ch2b-book-tomorrow", "ch3b-clinic-refer", "CH-3B-clinic:outcome"] },
+    { title: "把控制交出去，并没有结束关系", analysis: "第三章她交出一张写着路线和时间的纸，允许病人遇到困难时回来。第四章她承认没有余力立即修复，朋友说仍然在。她在两次对话里都没有把下一步包揽下来，只有朋友的回应在故事里得到确认。", otherReading: "也可能是已有信任在起作用。没有这些关系条件，相同表达未必得到同样回应。", evidence: ["ch3b-clinic-refer", "CH-3B-clinic:outcome", "ch4c-admit", "CH-4C:outcome"] },
   ],
   valueTensions: [{ firstValue: "长期可承担的照料", secondValue: "接住眼下的机会", tension: "把当天的工作量守住，保全了长期的认真，也意味着有人要晚一天得到服务。它的代价要结合是否有替代安排来理解。", evidence: ["ch2b-book-tomorrow", "ch5b-hold"] }],
   unresolved: {
@@ -83,26 +83,26 @@ const boundary: Reflection = {
   realLifeBridge: "如果把「做更多」分成亲自承担与帮助别人接手，判断是否值得时，就能同时比较照料质量和可持续性。",
   reflectionPrompts: [
     { question: "你决定再承担一些工作时，会用什么具体信号判断自己已经不能把它做好？", evidence: ["ch2b-book-tomorrow", "ch5b-hold"] },
-    { question: "你想保护对方的决定空间时，哪些支持仍愿意留下，哪些可以请对方主动选？", evidence: ["ch3b-boundary", "CH-3B:outcome"] },
+    { question: "你想保护对方的决定空间时，哪些支持仍愿意留下，哪些可以请对方主动选？", evidence: ["ch3b-clinic-refer", "CH-3B-clinic:outcome"] },
   ],
   closingMessage: "事情能够长久做下去，有时始于把能承担的那一部分说清楚。",
 };
 
 const holding: Reflection = {
   reflectionTitle: "当她把两条路都握紧，谁能看见代价？",
-  narrativeSummary: "她最初通过转介给犹豫的人多一个选择，也借同事接诊为自己分担。第三章她还会先做项目一部分，保留判断的时间。到最后，她同时接项目和完整的门诊。项目扩大之后，休息和节奏成为可见的代价。这条路的变化在于，她早期愿意改变分工，后来却把增加投入当作需要靠自己履行的承诺。",
+  narrativeSummary: "她最初通过转介给犹豫的人多一个选择，也借同事接诊为自己分担。第三章她提议把筛查做成科室的固定流程，让工作能由更多人接着做。到最后，她同时接项目和完整的门诊。项目扩大之后，休息和节奏成为可见的代价。这条路的变化在于，她早期愿意改变分工，后来却把增加投入当作需要靠自己履行的承诺。",
   turningPoints: [
     { choiceId: "ch2b-ask-colleague", meaning: "同事先接诊而她继续跟进，照料得以持续，责任没有集中在一人身上。" },
-    { choiceId: "ch3a-partial", meaning: "先参与一部分，给了她收集信息的时间，也让能否撑住成为可观察的问题。" },
+    { choiceId: "ch3a-partial", meaning: "她没争取牵头，提议把随访写成科室的固定流程，把责任从个人转向一套大家可以接着走的安排。" },
     { choiceId: "ch5b-push", meaning: "她选择两个方向都保留，后来工作确实扩大。这个判断将短期尚有精力与长期可持续放在了同一个假设里。" },
   ],
   trendInterpretation: {
     dimensions: ["freedom", "self"], chapters: ["chapter-3", "chapter-4", "chapter-5"],
-    text: "第三章试着改变分工，令她拥有更多可选择方式，自我处境已经出现回落。第五章她能选择同时做两份事，自我却继续走低。选择权扩大和有余力享受自己的生活，可能是两种不同的自由。",
+    text: "第三章试着改变分工时，自由维度增加得比自我更快。第五章她同时接下两份工作，两个维度都记录了新的变化。图上的增加和剧情里的休息被占用可以同时发生，值得分开看。",
   },
   insights: [
-    { title: "她曾经试过把照顾拆给几个人", analysis: "第二章请同事先看，自己随后跟进。第三章找社区护士后，有家属愿意承担照顾孩子的实际工作。两处都有不同的人接住不同任务，支持的形式因此超出了陈映真亲自多做一点。", otherReading: "两次分工也可能是临时应急。故事没有说明这些接力已经成为可长期复制的机制。", evidence: ["ch2b-ask-colleague", "ch3b-collaborate", "CH-3B:outcome"] },
-    { title: "她评估病人的可行性，比评估自己的容量更具体", analysis: "她早期在项目上先参与一部分，并实地跑了两趟。最后对可持续投入的承诺主要来自「我现在还能撑住」。处境变了，判断是否可承担的证据却可能少了。", otherReading: "她最后也可能是在回应短期窗口，并愿意事后收缩。文本只显示当时没有底。", evidence: ["ch3a-partial", "ch5b-push", "CH-5B:outcome"] },
+    { title: "她曾经试过把照顾拆给几个人", analysis: "第二章请同事先看，自己随后跟进。第三章找社区护士后，有家属愿意承担照顾孩子的实际工作。两处都有不同的人接住不同任务，支持的形式因此超出了陈映真亲自多做一点。", otherReading: "两次分工也可能是临时应急。故事没有说明这些接力已经成为可长期复制的机制。", evidence: ["ch2b-ask-colleague", "ch3b-collaborate", "CH-3B-screening:outcome"] },
+    { title: "她评估病人的可行性，比评估自己的容量更具体", analysis: "她早期请团队把筛查写进固定流程，还联系社区护士协调支持。最后对可持续投入的承诺主要来自「我现在还能撑住」。处境变了，判断是否可承担的证据却可能少了。", otherReading: "她最后也可能是在回应短期窗口，并愿意事后收缩。文本只显示当时没有底。", evidence: ["ch3a-partial", "ch5b-push", "CH-5B:outcome"] },
   ],
   valueTensions: [{ firstValue: "把机会留在手中", secondValue: "保留恢复与求助的余地", tension: "她把门诊与项目都留住，影响范围得以扩大。但当工作挤进休息时，其他人不一定看得出她的容量正在改变。", evidence: ["ch3a-partial", "ch5b-push"] }],
   unresolved: {
@@ -117,7 +117,7 @@ const holding: Reflection = {
   realLifeBridge: "回到原问题，可以先问自己对「我能承担」的判断是基于眼下的精力，还是基于了解持续工作之后的生活成本。",
   reflectionPrompts: [
     { question: "你会看哪些可观察的迹象，来区分一时还能撑住和真的做得长久？", evidence: ["ch3a-partial", "ch5b-push"] },
-    { question: "如果有人像护士和家属那样接住实际任务，你最想请他们分担哪一部分？这会改变你对责任的理解吗？", evidence: ["ch3b-collaborate", "CH-3B:outcome"] },
+    { question: "如果有人像护士和家属那样接住实际任务，你最想请他们分担哪一部分？这会改变你对责任的理解吗？", evidence: ["ch3b-collaborate", "CH-3B-screening:outcome"] },
   ],
   closingMessage: "下一次把两条路都握住时，你希望谁也能看见你手上的力气？",
 };

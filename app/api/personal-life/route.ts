@@ -4,7 +4,7 @@ import { z } from "zod";
 import {
   buildReflectionFacts, REFLECTION_VERSION, reflectionNoteSchema, reflectionSchema, validateReflection,
 } from "@/lib/personal-reflection";
-import { INTENTIONS, needsSafetySupport, redactFields } from "@/lib/personal-creation";
+import { INTENTIONS, needsSafetySupport, redact, redactFields } from "@/lib/personal-creation";
 import { privateModel, updateGeneration } from "@/server/personal-generation-store";
 import { currentSession } from "@/server/auth";
 import { llmConfigured } from "@/server/llm";
@@ -74,7 +74,7 @@ export async function POST(request: Request) {
       return created ? response(created, 201) : notFound();
     }
     if (body.action === "intention") {
-      const saved = await updateStoryIntention(userId, body.storyId, body.intention);
+      const saved = await updateStoryIntention(userId, body.storyId, redact(body.intention));
       return saved ? response({ intention: saved.bundle.intention, bundle: saved.bundle }) : notFound();
     }
     const saved = await loadPrivateJourney(userId, body.journeyId);

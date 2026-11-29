@@ -7,9 +7,9 @@ import { testBundle, reflectionCases } from "../scripts/fixtures/personal-reflec
 test("three verified paths lead to distinct endings and Coach reports", () => {
   const ends = ["longer-reach", "held-the-line", "push-harder"];
   const results = [
-    [7, 3, 5, 3, -2],
-    [8, 0, -1, 4, -3],
-    [4, 7, 2, -1, -4],
+    [7, 3, 6, 5, 3],
+    [10, 0, 0, 6, 6],
+    [6, 7, 2, 4, 3],
   ];
   reflectionCases.forEach(({ ids, report }, index) => {
     const facts = buildReflectionFacts(testBundle, ids);

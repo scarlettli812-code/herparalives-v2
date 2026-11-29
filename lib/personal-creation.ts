@@ -118,6 +118,13 @@ const contact = /https?:\/\/[^\s，。]+|[\w.+-]+@[\w.-]+\.\w{2,}|(?:\+?86[\s-]*
 export const redact = (text: string) => text.replace(contact, "［已隐去］");
 export const redactFields = <T>(value: T): T => JSON.parse(JSON.stringify(value, (_, field) =>
   typeof field === "string" ? redact(field) : field));
+export function confirmedCreation({ category, originalQuestion, explorationTheme, profile, preferences, intention }: Creation): Creation {
+  return redactFields({
+    category, originalQuestion, explorationTheme, profile, preferences, intention,
+    sourceSituation: profile.situation, lifeNotes: emptyNotes, dialogue: [],
+  });
+}
+
 export function needsSafetySupport(value: unknown) {
   const text = JSON.stringify(value);
   return /(?:想|要|计划|打算|准备|正在|今晚|现在).{0,12}(?:自杀|自残|结束生命|结束自己的生命|结束我的生命|杀人|杀死|伤害自己|伤害别人|死掉)|不想活|活不下去|轻生|被家暴|被殴打|被威胁杀害/u.test(text);

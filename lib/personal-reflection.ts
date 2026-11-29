@@ -2,14 +2,14 @@ import { z } from "zod";
 import { DIMENSIONS, emptyDimensionState } from "./dimensions.ts";
 import { firstFork, findFork, linearNext, chooseEnding } from "./journey.ts";
 import { PORTRAITS } from "./personal-creation.ts";
-import { storySchema } from "./story-schema.ts";
+import { personalStoryContentSchema } from "./story-schema.ts";
 
 export const REFLECTION_VERSION = 1;
 const id = z.string().min(1).max(150);
 const copy = z.string().trim().min(1).max(1000);
 
 export const personalStorySchema = z.object({
-  story: storySchema,
+  story: personalStoryContentSchema,
   originalQuestion: copy,
   explorationTheme: copy,
   intention: copy,

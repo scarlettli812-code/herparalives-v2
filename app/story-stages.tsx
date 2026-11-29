@@ -55,7 +55,7 @@ function Radar({ choices, name }: { choices: StoryOption[]; name: string }) {
         <polygon key={radius} points={DIMENSIONS.map((_, index) => point(index, radius)).join(" ")}
           fill="none" stroke="#ddd8df" />
       ))}
-      <polygon points={DIMENSIONS.map((dim, index) => point(index, 35 + Math.min(50, state[dim] * 5))).join(" ")}
+      <polygon points={DIMENSIONS.map((dim, index) => point(index, Math.max(0, Math.min(85, 35 + state[dim] * 5)))).join(" ")}
         fill="#9d8eb642" stroke="#88749f" strokeWidth="2" />
       {DIMENSIONS.map((dim, index) => {
         const [x, y] = point(index, 100).split(",");
@@ -66,8 +66,10 @@ function Radar({ choices, name }: { choices: StoryOption[]; name: string }) {
   );
 }
 
-export function StoryChapterReview({ chapter, name, choices, finished, onContinue, disabled, children }: {
+export function StoryChapterReview({ chapter, chapterIndex, name, choices, coach, finished, onContinue, disabled, children }: {
   chapter: Story["chapters"][number];
+  chapterIndex: number;
+  coach?: string;
   name: string;
   choices: StoryOption[];
   finished: boolean;
@@ -76,12 +78,16 @@ export function StoryChapterReview({ chapter, name, choices, finished, onContinu
   children?: ReactNode;
 }) {
   return (
-    <section className="reader">
+    <section className="reader chapter-recap">
       <p className="eyebrow">A MOMENT TO LOOK BACK</p>
-      <h1>{chapter.title} · 章末回望</h1>
+      <div className="recap-head">
+        <span className="chapter-number">{String(chapterIndex + 1).padStart(2, "0")}</span>
+        <h1>{chapter.title}</h1>
+        <p className="recap-label">章末回望</p>
+      </div>
       <Radar choices={choices} name={name} />
       <p className="muted center small">五维描述{name}的处境，不是你的分数。</p>
-      <div className="coach"><span>✧ 一点回望</span><p>{chapter.coachDefault}</p></div>
+      <div className="coach"><span>✧ 一点回望</span><p>{coach ?? chapter.coachDefault}</p></div>
       {children}
       <button className="primary" disabled={disabled} onClick={onContinue}>
         {finished ? "走向结局与回望" : "翻开下一章"} →

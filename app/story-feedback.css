@@ -1,0 +1,346 @@
+/* 阅读体验强化：选项信息、选后五维动画、章末碎片、章节标题卡 */
+
+/* ── 选项：显示 获得 / 代价 / 未知，便于比较差异 ── */
+.options button {
+  align-items: start !important;
+  padding: 15px 16px !important;
+}
+.options .opt-body {
+  display: grid;
+  gap: 4px;
+  text-align: left;
+}
+.options .opt-body strong {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+.options .opt-meta {
+  display: flex;
+  gap: 7px;
+  color: #6f6684;
+  font-size: 11px;
+  line-height: 1.55;
+}
+.options .opt-meta i {
+  flex: 0 0 auto;
+  font-style: normal;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: #8f74b5;
+}
+.options .opt-meta i.cost {
+  color: #b07b7b;
+}
+.options .opt-meta i.unknown {
+  color: #8a9bb0;
+}
+
+/* ── 选后：五维变化 chips（弹入动画） ── */
+.delta-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0 8px;
+}
+.delta-chips span {
+  padding: 7px 13px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #5f4b83;
+  background: rgba(143, 116, 181, 0.16);
+  animation: delta-pop 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+.delta-chips span.down {
+  color: #9a5f5f;
+  background: rgba(176, 123, 123, 0.16);
+}
+@keyframes delta-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.72) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ── 选后：获得 / 代价 / 未知 三栏 ── */
+.feedback-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 16px 0 20px;
+}
+.feedback-grid > div {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.74);
+}
+.feedback-grid small {
+  color: var(--accent);
+  font: 800 10px/1.6 var(--serif);
+  letter-spacing: 0.12em;
+}
+.feedback-grid p {
+  margin: 6px 0 0;
+  color: #4a4162;
+  font-size: 12px;
+  line-height: 1.65;
+}
+@media (max-width: 760px) {
+  .feedback-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ── 章节标题卡：进章时的一次性动效 ── */
+.chapter-intro {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  background: radial-gradient(
+    circle at 50% 45%,
+    rgba(252, 249, 255, 0.9),
+    rgba(240, 232, 249, 0.97)
+  );
+  backdrop-filter: blur(3px);
+  animation: chapter-fade 1.8s ease forwards;
+}
+.chapter-intro-inner {
+  text-align: center;
+  animation: chapter-rise 0.75s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+.chapter-intro span {
+  display: block;
+  margin-bottom: 14px;
+  color: var(--accent);
+  font: 11px var(--serif);
+  letter-spacing: 0.5em;
+}
+.chapter-intro strong {
+  color: var(--ink);
+  font: 400 clamp(30px, 5vw, 48px) / 1.2 var(--serif);
+  letter-spacing: 0.12em;
+}
+@keyframes chapter-rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes chapter-fade {
+  0% {
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  76% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+/* ── 章末：章节号 + 碎片获得动画 ── */
+.recap-head {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 16px;
+  text-align: left;
+}
+.chapter-number {
+  color: rgba(143, 116, 181, 0.34);
+  font: 400 clamp(38px, 7vw, 60px) / 1 var(--serif);
+  letter-spacing: 0.04em;
+}
+.recap-label {
+  color: var(--accent);
+  font: 10px var(--serif);
+  letter-spacing: 0.3em;
+}
+.fragment-pop {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: fit-content;
+  margin: 18px auto 8px;
+  padding: 12px 20px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.8);
+  box-shadow: 0 12px 30px rgba(76, 54, 110, 0.14);
+  animation: fragment-in 0.65s cubic-bezier(0.2, 1.3, 0.4, 1) both;
+}
+.fragment-star {
+  color: #b79ed6;
+  font-size: 22px;
+  animation: star-pulse 2.2s ease-in-out infinite;
+}
+.fragment-pop small {
+  display: block;
+  color: #8a7fa6;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+}
+.fragment-pop strong {
+  color: var(--ink);
+  font-size: 14px;
+}
+@keyframes fragment-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes star-pulse {
+  0%,
+  100% {
+    opacity: 0.8;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.2);
+  }
+}
+
+
+/* 碎片获得：放大入场 + 延迟一点，保证滚到视口时还能看到动作 */
+.fragment-pop {
+  animation: fragment-in 0.9s cubic-bezier(0.2, 1.35, 0.35, 1) 0.15s both,
+    fragment-glow 2.6s ease-in-out 1.1s infinite !important;
+}
+@keyframes fragment-glow {
+  0%,
+  100% {
+    box-shadow: 0 12px 30px rgba(76, 54, 110, 0.14);
+  }
+  50% {
+    box-shadow:
+      0 16px 42px rgba(143, 116, 181, 0.34),
+      0 0 0 6px rgba(183, 158, 214, 0.12);
+  }
+}
+
+
+/* 碎片「首次露出」才播动画：默认隐藏，进入视口加 .is-inview 再播 */
+.fragment-pop {
+  opacity: 0;
+  transform: translateY(18px) scale(0.9);
+  animation: none !important;
+}
+.fragment-pop.is-inview {
+  animation: fragment-in 0.9s cubic-bezier(0.2, 1.35, 0.35, 1) both,
+    fragment-glow 2.6s ease-in-out 1s infinite !important;
+}
+.fragment-pop.is-inview .fragment-star {
+  animation: star-pulse 2.2s ease-in-out infinite !important;
+}
+
+
+/* 碎片动效加强版：入场更大、光晕更亮、星芒扫光 */
+.fragment-pop {
+  padding: 16px 26px !important;
+  border-radius: 18px !important;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.96),
+    rgba(243, 236, 251, 0.96)
+  ) !important;
+  border: 1px solid rgba(143, 116, 181, 0.32) !important;
+}
+.fragment-pop.is-inview {
+  animation:
+    fragment-in 1.05s cubic-bezier(0.16, 1.5, 0.34, 1) both,
+    fragment-glow 2s ease-in-out 1s infinite !important;
+}
+.fragment-pop.is-inview .fragment-star {
+  font-size: 26px !important;
+  color: #8f74b5 !important;
+  animation:
+    star-pulse 1.3s ease-in-out infinite,
+    star-spin 1.1s cubic-bezier(0.2, 1.3, 0.35, 1) both !important;
+}
+.fragment-pop.is-inview small {
+  color: var(--accent) !important;
+  font-weight: 800 !important;
+}
+.fragment-pop.is-inview strong {
+  font-size: 17px !important;
+}
+@keyframes fragment-glow {
+  0%,
+  100% {
+    box-shadow:
+      0 14px 34px rgba(76, 54, 110, 0.18),
+      0 0 0 0 rgba(143, 116, 181, 0);
+  }
+  50% {
+    box-shadow:
+      0 20px 50px rgba(143, 116, 181, 0.4),
+      0 0 0 10px rgba(183, 158, 214, 0.18);
+  }
+}
+@keyframes star-spin {
+  from {
+    opacity: 0;
+    transform: rotate(-140deg) scale(0.4);
+  }
+  60% {
+    opacity: 1;
+    transform: rotate(12deg) scale(1.35);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(0) scale(1);
+  }
+}
+/* 碎片卡出现时，给整页一次轻微的亮度起伏，视线更容易被吸过去 */
+.fragment-pop.is-inview::after {
+  content: "";
+  position: absolute;
+  inset: -60vmax;
+  z-index: -1;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(183, 158, 214, 0.28),
+    transparent 42%
+  );
+  opacity: 0;
+  animation: frag-flash 1.6s ease-out both;
+  pointer-events: none;
+}
+.fragment-pop {
+  position: relative;
+}
+@keyframes frag-flash {
+  0% {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  28% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.15);
+  }
+}

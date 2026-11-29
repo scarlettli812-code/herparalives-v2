@@ -1,7 +1,6 @@
 import { z } from "zod";
-import { chapterSchema, endingSchema } from "./story-schema.ts";
+import { personalChapterSchema, endingSchema } from "./story-schema.ts";
 import type { Creation } from "./personal-creation.ts";
-import { adaptPersonalPremise } from "./personal-coach.ts";
 import { personalStorySchema, type PersonalStory } from "./personal-reflection.ts";
 
 export const GENERATION_VERSION = "personal-v1.0.0";
@@ -19,11 +18,11 @@ export const blueprintSchema = z.object({
 });
 export type Blueprint = z.infer<typeof blueprintSchema>;
 
-export const chapterOutputSchema = chapterSchema.extend({
+export const chapterOutputSchema = personalChapterSchema.extend({
   title: copy, coachDefault: copy,
-  forks: z.array(chapterSchema.shape.forks.element.extend({
+  forks: z.array(personalChapterSchema.shape.forks.element.extend({
     scenes: z.array(copy).min(1).max(5), prompt: copy,
-    options: z.array(chapterSchema.shape.forks.element.shape.options.element.extend({
+    options: z.array(personalChapterSchema.shape.forks.element.shape.options.element.extend({
       text: copy, intent: copy, gain: copy, cost: copy, unknown: copy, outcome: copy, reason: copy,
     })).length(3),
   })).length(4),
@@ -93,7 +92,7 @@ export function assemblePersonalStory(id: string, creation: Creation, blueprint:
     throw new Error("Invalid personal story");
   const { profile, explorationTheme, originalQuestion } = creation;
   const intention = creation.intention.trim() || explorationTheme;
-  const built = personalStorySchema.parse({
+  return personalStorySchema.parse({
     originalQuestion, explorationTheme, intention, portrait: profile.portrait,
     story: {
       id, version: GENERATION_VERSION, status: "reviewed", kind: "ordinary", aiAssisted: true, access: "free",
@@ -105,13 +104,5 @@ export function assemblePersonalStory(id: string, creation: Creation, blueprint:
       situation: { who: profile.situation, wants: explorationTheme, resources: [profile.resources], constraints: [profile.constraints] },
       chapters, endings: blueprint.endings, closingQuestion: blueprint.closingQuestion,
     },
-  });
-  return adaptPersonalPremise(built, {
-    sourceSituation: creation.sourceSituation.trim() || profile.situation,
-    intention,
-    originalQuestion,
-    explorationTheme,
-    lifeNotes: creation.lifeNotes,
-    dialogue: creation.dialogue,
   });
 }

@@ -30,7 +30,7 @@ export function ReadingChoices({ fork, onChoose, disabled }: {
       {fork.options.map((option, index) => (
         <button key={option.id} onClick={() => onChoose(option)} disabled={disabled}>
           <span>{String(index + 1).padStart(2, "0")}</span>
-          {option.text}
+          <span className="opt-body"><strong>{option.text}</strong></span>
           <b aria-hidden="true">↗</b>
         </button>
       ))}
@@ -68,19 +68,32 @@ export function StoryReader({ story, chapterIndex, forkIndex, completedChapters,
   );
 }
 
-export function ChoiceFeedback({ option, description, onContinue, disabled, children }: {
+export function ChoiceFeedback({ option, description, onContinue, disabled, publicDetails = false, children }: {
   option: StoryOption;
   description?: string;
+  publicDetails?: boolean;
   onContinue: () => void;
   disabled?: boolean;
   children?: ReactNode;
 }) {
   return (
-    <div className="coach" aria-live="polite">
-      <p className="eyebrow">选择之后 · {DIMENSION_INFO[option.dimension].label}</p>
+    <div className={publicDetails ? "coach choice-feedback" : "coach"} aria-live="polite">
+      <p className="eyebrow">选择之后 · {DIMENSION_INFO[option.dimension].label}
+        {publicDetails && (option.direction === "up" ? " ↑" : " ↓")}
+      </p>
       <h3>{option.text}</h3>
+      {publicDetails && <div className="delta-chips">
+        {Object.entries(option.deltas).filter(([, value]) => value).map(([dimension, value]) =>
+          <span key={dimension} className={(value ?? 0) > 0 ? "up" : "down"}>
+            {DIMENSION_INFO[dimension as keyof typeof DIMENSION_INFO].label}{(value ?? 0) > 0 ? " +" : " "}{value}
+          </span>)}
+      </div>}
       <p>{description ?? option.reason}</p>
-      <p className="muted">代价：{option.cost}</p>
+      {publicDetails ? <div className="feedback-grid">
+        <div><small>获得</small><p>{option.gain ?? "—"}</p></div>
+        <div><small>代价</small><p>{option.cost}</p></div>
+        <div><small>仍然未知</small><p>{option.unknown ?? "—"}</p></div>
+      </div> : <p className="muted">代价：{option.cost}</p>}
       {children}
       <button className="primary" disabled={disabled} onClick={onContinue}>继续这段人生 →</button>
     </div>

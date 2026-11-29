@@ -127,7 +127,7 @@ export default function CreationWizard({ id, draft, remaining, modelAvailable, d
       setProfile(demoProfile(source, issue, portrait));
       setProfileDirection(direction);
       setStale(false);
-      remember(notes(input));
+      if (demo) remember(notes(input));
       return;
     }
     return perform(async () => {
@@ -146,11 +146,12 @@ export default function CreationWizard({ id, draft, remaining, modelAvailable, d
     const data = creationSchema.safeParse({
       category: issue.category, originalQuestion: clarification.originalQuestion,
       explorationTheme: clarification.explorationTheme, profile, preferences,
-      intention: packet.intention, sourceSituation: packet.sourceSituation, lifeNotes: packet.lifeNotes, dialogue: packet.dialogue,
+      intention: packet.intention,
+      ...(demo && { sourceSituation: packet.sourceSituation, lifeNotes: packet.lifeNotes, dialogue: packet.dialogue }),
     });
     if (!data.success) { setError("角色和想看清的方向还没写全。"); return; }
     if (!demo && !consent) { setError("若愿意，勾上那一句：用这些话来写这段故事。"); return; }
-    remember(packet);
+    if (demo) remember(packet);
     await perform(async () => {
       const { job } = await launchRequest<{ job: GenerationSummary }>({ action, id, consent: true, creation: data.data });
       if (action === "enqueue") onJob(job);
@@ -215,8 +216,8 @@ export default function CreationWizard({ id, draft, remaining, modelAvailable, d
   }
 
   const privacy = demo
-    ? "这些话只留在这里，用来写你的故事。"
-    : "这些话只留在这里，用来写你的故事。能认出你的联系方式会先拿掉。";
+    ? "试玩使用模拟故事，请填写虚构内容。"
+    : "同意后，处境会先过滤常见联系方式，再用于 AI 检查和追问。保存草稿或开始生成时，仅保存你确认的方向、心意和虚构角色设定。请省略真实姓名和地点。";
 
   return <section className="reader pl-create" aria-labelledby="creation-title">
     <ol className="pl-stepper" aria-label="创建进度">
@@ -235,7 +236,7 @@ export default function CreationWizard({ id, draft, remaining, modelAvailable, d
         <label htmlFor="pl-situation">写下这件事</label>
         <div className="pl-jelly-input">
           <textarea id="pl-situation" rows={5} maxLength={500} aria-invalid={Boolean(hint)}
-            aria-describedby="pl-writing-cues pl-writing-hint"
+            aria-describedby={hint ? "pl-writing-cues pl-writing-privacy pl-writing-hint" : "pl-writing-cues pl-writing-privacy"}
             placeholder="可以从上面任意一句写起。" value={issue.situation}
             onChange={(event) => updateIssue({ ...issue, situation: event.target.value })} />
           <SpeechInput embedded onText={(text) => updateIssue({ ...issue, situation: [issue.situation.trim(), text].filter(Boolean).join("\n").slice(0, 500) })} />
@@ -244,7 +245,7 @@ export default function CreationWizard({ id, draft, remaining, modelAvailable, d
         {hint && <p className="pl-hint" id="pl-writing-hint" role="alert" ref={hintRef}>{hint}</p>}
         <p className="pl-quiet-note" id="pl-writing-privacy">{privacy}</p>
         {!demo && <label className="pl-consent"><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} />
-          我愿意用这些话来写这段故事。
+          我同意按上述方式处理我的内容。
         </label>}
       </>}
       {step === 1 && <>
@@ -258,7 +259,7 @@ export default function CreationWizard({ id, draft, remaining, modelAvailable, d
           {!clarification.question && clarification.explorationTheme && <p className="pl-chat-coach">可以了。你看一下收下来的方向，改成你自己的话也行。</p>}
         </div>
         {!demo && !consent && <label className="pl-consent"><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} />
-          我愿意用这些话来写这段故事。
+          我同意按上述方式处理我的内容。
         </label>}
         {issue.situation && !clarification.question && !clarification.explorationTheme &&
           <button type="button" className="secondary" onClick={() => clarify()}>顺着这句话问下去</button>}
@@ -296,6 +297,7 @@ export default function CreationWizard({ id, draft, remaining, modelAvailable, d
             {profile.name ? "按你写下的内容再写一稿" : "按你写下的内容写一稿"}
           </button>
         </div>
+        {!demo && <p className="pl-quiet-note">保存或开始生成前，请把设定里的真实人物和地点改成虚构信息。</p>}
         <div className="pl-fields">{Object.entries(fields).map(([field, label]) => {
           const key = field as keyof typeof fields;
           const props = { value: profile[key], maxLength: key === "name" ? 24 : 240,
@@ -316,7 +318,7 @@ export default function CreationWizard({ id, draft, remaining, modelAvailable, d
           <input type="range" min={1} max={5} value={preferences[index]} onChange={(event) => setPreferences(
             preferences.map((value, item) => index === item ? Number(event.target.value) : value) as Creation["preferences"])} /></label>)}</details>
         {!demo && !consent && <label className="pl-consent"><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} />
-          我愿意用这些话来写这段故事。
+          我同意按上述方式处理我的内容。
         </label>}
       </>}
       <div className="pl-actions pl-create-actions">
@@ -329,7 +331,7 @@ export default function CreationWizard({ id, draft, remaining, modelAvailable, d
     {busy && <p role="status">请稍候…</p>}{saved && <p role="status">草稿已收好。</p>}
     {error && <p className="pl-error" role="alert">{error}</p>}
     {summaryOpen && <CreationDialog title="这段故事，先写成这样" onClose={() => setSummaryOpen(false)}>
-      <p className="pl-quiet-note pl-direction-note">这是目前收下来的方向。你可以直接改。</p>
+      <p className="pl-quiet-note pl-direction-note">你可以修改这段故事的方向。请去掉真实姓名、地点和其他可识别信息。</p>
       <label>方向<textarea rows={4} maxLength={240} value={clarification.explorationTheme}
         onChange={(event) => setClarification({
           ...clarification,
@@ -346,7 +348,7 @@ export default function CreationWizard({ id, draft, remaining, modelAvailable, d
           setClarification(nextClarification);
           const direction = JSON.stringify([nextClarification.originalQuestion, theme]);
           setSummaryOpen(false); setStep(2); window.scrollTo(0, 0);
-          remember({ ...notes(nextClarification), originalQuestion: nextClarification.originalQuestion, explorationTheme: theme });
+          if (demo) remember(notes(nextClarification));
           if (direction !== profileDirection) void generateProfile(nextClarification);
         }}>开始写这个故事</button>
       </div>

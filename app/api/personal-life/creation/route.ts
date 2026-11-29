@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { coachSchema, creationActionSchema, needsSafetySupport, profileSchema, redactFields } from "@/lib/personal-creation";
+import { coachSchema, confirmedCreation, creationActionSchema, needsSafetySupport, profileSchema, redactFields } from "@/lib/personal-creation";
 import { assemblePersonalStory, blueprintSchema, chapterOutputSchema, endingRequirements,
   GENERATION_VERSION, graphContract, validBlueprint, validChapter } from "@/lib/personal-generation";
 import { currentSession } from "@/server/auth";
@@ -40,10 +40,11 @@ async function advance(userId: string, id: string) {
     updateGeneration(userId, id, operation, { ...payload, lease: job.lease }).then(jobResult);
   if (job.version !== GENERATION_VERSION) return change("defer");
   const options = { timeoutMs: 41000, maxTokens: 2800 };
+  const creation = confirmedCreation(job.creation);
   try {
     if (job.stage === 0) {
       const out = await privateModel(userId, "blueprint", BLUEPRINT_PROMPT, {
-        creation: job.creation, graph: Array.from({ length: 5 }, (_, index) => graphContract(index)), endingRequirements,
+        creation, graph: Array.from({ length: 5 }, (_, index) => graphContract(index)), endingRequirements,
       }, blueprintSchema, options);
       if (!out.ok) return change(out.error.code === "limited" ? "defer" : "failure");
       const blueprint = redactFields(out.data);
@@ -53,7 +54,7 @@ async function advance(userId: string, id: string) {
     const index = Math.floor((job.stage - 1) / 2);
     const graph = graphContract(index);
     const context = {
-      creation: job.creation, blueprint: job.blueprint, graph, chapterId: `chapter-${index + 1}`,
+      creation, blueprint: job.blueprint, graph, chapterId: `chapter-${index + 1}`,
       earlierChapters: job.chapters.map(({ id, title, forks }) => ({
         id, title, forks: forks.map(({ id, echoes, options }) => ({
           id, echoes, options: options.map(({ id, text, outcome, sets }) => ({ id, text, outcome, sets })),
@@ -73,7 +74,7 @@ async function advance(userId: string, id: string) {
     if (!out.ok) return change(out.error.code === "limited" ? "defer" : "failure");
     if (!out.data.ok || out.data.issues.length) return change("repair", { issues: redactFields(out.data.issues) });
     if (job.stage === 10 && job.blueprint && job.candidate) {
-      const bundle = assemblePersonalStory(id, job.creation, job.blueprint, [...job.chapters, job.candidate]);
+      const bundle = assemblePersonalStory(id, creation, job.blueprint, [...job.chapters, job.candidate]);
       return change("publish", { bundle });
     }
     return change("commit");
@@ -91,7 +92,7 @@ export async function GET(request: Request) {
     if (!id) return response({ ...await generationOverview(session.userId), modelAvailable: llmConfigured() });
     if (!z.uuid().safeParse(id).success) return fail(...errors.missing);
     const job = await readGeneration(session.userId, id);
-    return job ? response({ job: publicJob(job), ...(job.status === "draft" && { creation: job.creation }) }) : fail(...errors.missing);
+    return job ? response({ job: publicJob(job), ...(job.status === "draft" && { creation: confirmedCreation(job.creation) }) }) : fail(...errors.missing);
   } catch { return unavailable(); }
 }
 
@@ -111,10 +112,10 @@ export async function POST(request: Request) {
     if (needsSafetySupport(data)) return safety();
     if (data.action === "assess") {
       if (!llmConfigured()) return fail("这会儿只能先按字数看看。", 503);
-      const out = await privateModel(userId, "coach", ASSESS_PROMPT, { situation: data.situation }, assessSchema,
+      const out = await privateModel(userId, "coach", ASSESS_PROMPT, redactFields({ situation: data.situation }), assessSchema,
         { timeoutMs: 15000, maxTokens: 180 });
       if (!out.ok) return fail("这会儿没能看清这段话，可以再补一两句具体的事。", out.error.code === "limited" ? 429 : 503);
-      return response({ value: out.data });
+      return response({ value: redactFields(out.data) });
     }
     if (data.action === "coach" || data.action === "profile") {
       if (!llmConfigured()) return fail("这会儿还不能代为往下问，你可以自己写。", 503);
@@ -130,7 +131,7 @@ export async function POST(request: Request) {
     if (data.action === "advance" && "id" in data) return await advance(userId, data.id);
     if (!("id" in data)) return fail("提交内容无效。", 400);
     return jobResult(await updateGeneration(userId, data.id, data.action,
-      "creation" in data ? { creation: redactFields(data.creation), version: GENERATION_VERSION } : {}));
+      "creation" in data ? { creation: confirmedCreation(data.creation), version: GENERATION_VERSION } : {}));
   } catch (error) {
     return error instanceof SyntaxError ? fail("提交内容无效。", 400) : unavailable();
   }
