@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { DIMENSIONS, emptyDimensionState } from "./dimensions.ts";
 import { firstFork, findFork, linearNext, chooseEnding } from "./journey.ts";
+import { PORTRAITS } from "./personal-creation.ts";
 import { storySchema } from "./story-schema.ts";
 
 export const REFLECTION_VERSION = 1;
@@ -12,7 +13,7 @@ export const personalStorySchema = z.object({
   originalQuestion: copy,
   explorationTheme: copy,
   intention: copy,
-  portrait: z.enum(["vortex", "silhouette", "tarot"]).default("tarot"),
+  portrait: z.enum(PORTRAITS).default("tarot"),
 });
 
 export type PersonalStory = z.infer<typeof personalStorySchema>;

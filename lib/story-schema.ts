@@ -61,6 +61,7 @@ export const endingSchema = z.object({
   requires: z.array(flag).default([]),
   fallback: z.boolean().default(false),
   // 收益 / 损失 / 未解决问题：保证"没有正确组合"。
+  gains: z.array(z.string()).optional(),
   losses: z.array(z.string()).default([]),
   unresolved: z.array(z.string()).default([]),
 });

@@ -11,7 +11,8 @@ export type LlmError =
   | { code: "http"; status: number }
   | { code: "parse" };
 
-export type LlmResult<T> = { ok: true; data: T } | { ok: false; error: LlmError };
+type Usage = { input: number; output: number };
+export type LlmResult<T> = ({ ok: true; data: T } | { ok: false; error: LlmError }) & { usage?: Usage };
 
 const DEFAULT_BASE_URL = "https://dashscope.aliyuncs.com/compatible-mode/v1";
 const MAX_TOKENS = 6000;
@@ -110,12 +111,12 @@ function readAssistantContent(responseText: string): string {
   return content;
 }
 
-function describeFetchError(error: unknown): string {
-  if (!(error instanceof Error)) return String(error);
-  const cause = error.cause;
-  if (!cause || typeof cause !== "object") return error.message;
-  const detail = cause as { code?: unknown; message?: unknown };
-  return [error.message, detail.code, detail.message].filter(Boolean).join(" · ");
+function readUsage(text: string): Usage | undefined {
+  try {
+    const { usage } = JSON.parse(text);
+    if (Number.isInteger(usage?.prompt_tokens) && Number.isInteger(usage?.completion_tokens))
+      return { input: usage.prompt_tokens, output: usage.completion_tokens };
+  } catch { /* Streaming responses may omit usage. */ }
 }
 
 export async function chatJSON<T>(system: string, user: string, opts?: ChatOpts<T>): Promise<LlmResult<T>> {
@@ -154,10 +155,8 @@ export async function chatJSON<T>(system: string, user: string, opts?: ChatOpts<
     let response: PostResult;
     try {
       response = await post(baseBody, timeoutMs);
-    } catch (error) {
-      // Network error / timeout — retry while the caller's bounded attempt budget remains.
-      const message = describeFetchError(error);
-      log(`[llm] attempt ${attempt}: fetch failed: ${message}`);
+    } catch {
+      log(`[llm] attempt ${attempt}: fetch failed`);
       if (attempt < maxAttempts) { switchToFallback(); await sleep(1500); continue; }
       return { ok: false, error: { code: "timeout" } };
     }
@@ -177,12 +176,12 @@ export async function chatJSON<T>(system: string, user: string, opts?: ChatOpts<
       continue;
     }
     if (response.status >= 500 || response.status === 401 || response.status === 404) {
-      log(`[llm] attempt ${attempt}: http ${response.status} ${response.text.slice(0, 200)}`);
+      log(`[llm] attempt ${attempt}: http ${response.status} `);
       if (attempt < maxAttempts) { switchToFallback(); await sleep(2000); continue; }
       return { ok: false, error: { code: "http", status: response.status } };
     }
     if (response.status !== 200) {
-      log(`[llm] attempt ${attempt}: http ${response.status} ${response.text.slice(0, 200)}`);
+      log(`[llm] attempt ${attempt}: http ${response.status} `);
       return { ok: false, error: { code: "http", status: response.status } };
     }
     try {
@@ -194,9 +193,7 @@ export async function chatJSON<T>(system: string, user: string, opts?: ChatOpts<
       if (opts?.schema) {
         const parsed = opts.schema.safeParse(data);
         if (!parsed.success) {
-          const issues = parsed.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`).join(" | ");
-          const logContent = process.env.NODE_ENV === "production" ? JSON.stringify(content).slice(0, 200) : JSON.stringify(content);
-          log(`[llm] attempt ${attempt}: schema mismatch — top-level keys: ${JSON.stringify(Object.keys(data as object))} — content: ${logContent} — issues: ${issues.slice(0, 600)}`);
+          log(`[llm] attempt ${attempt}: schema mismatch (${parsed.error.issues.length} issues)`);
           if (attempt < maxAttempts) {
             switchToFallback();
             // Keep JSON mode for repair attempts; shape normalization handles the
@@ -208,12 +205,11 @@ export async function chatJSON<T>(system: string, user: string, opts?: ChatOpts<
           }
           return { ok: false, error: { code: "parse" } };
         }
-        return { ok: true, data: parsed.data };
+        return { ok: true, data: parsed.data, usage: readUsage(response.text) };
       }
-      return { ok: true, data };
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      log(`[llm] attempt ${attempt}: response parse failed: ${message}`);
+      return { ok: true, data, usage: readUsage(response.text) };
+    } catch {
+      log(`[llm] attempt ${attempt}: response parse failed`);
       if (attempt < maxAttempts) {
         switchToFallback();
         baseBody.temperature = Math.min(Number(baseBody.temperature ?? 0.9), 0.4);
