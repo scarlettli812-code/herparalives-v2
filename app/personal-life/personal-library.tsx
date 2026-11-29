@@ -88,8 +88,8 @@ export default function PersonalLibrary() {
     return () => { cancelled = true; window.clearInterval(timer); };
   }, [activeId, running]);
 
-  async function begin(storyId: string, selectedIntention = "") {
-    const created = await request<{ id: string }>({ action: "start", storyId, intention: selectedIntention });
+  async function begin(storyId: string, selectedIntention = "", awareness?: string) {
+    const created = await request<{ id: string }>({ action: "start", storyId, intention: selectedIntention, awareness });
     await open(created.id);
   }
   const start = (storyId: string) => perform(() => begin(storyId, intention));

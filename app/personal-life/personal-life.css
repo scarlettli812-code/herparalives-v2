@@ -134,3 +134,10 @@
 .pl-ritual-intro + fieldset > details, .pl-create details { margin-block: 1.25rem; }
 .pl-library > section .pl-replay-intention { max-width: 23rem; }
 @media (max-width: 540px) { .pl-fields { grid-template-columns: 1fr; } .pl-character { grid-template-columns: minmax(0, 6rem) minmax(0, 1fr); } }
+@media (prefers-reduced-motion: no-preference) {
+  .pl-motion .pl-card-reading { animation: pl-card-reveal .24s ease-out both; }
+}
+@keyframes pl-card-reveal {
+  from { opacity: 0; transform: translateY(.4rem); }
+  to { opacity: 1; transform: translateY(0); }
+}

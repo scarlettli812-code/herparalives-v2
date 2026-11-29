@@ -10,7 +10,7 @@ import { launchRequest } from "./launch-request";
 
 type Overview = { eligible: boolean; remaining: number; jobs: GenerationSummary[]; modelAvailable: boolean };
 export default function LaunchPanel({ onStart, reloadLibrary, onMode }: {
-  onStart: (id: string, intention: string) => Promise<void>;
+  onStart: (id: string, intention: string, awareness?: string) => Promise<void>;
   reloadLibrary: () => Promise<void>;
   onMode: (focused: boolean) => void;
 }) {

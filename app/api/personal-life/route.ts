@@ -22,7 +22,7 @@ const unavailable = () => error("私人故事存档暂不可用。", 503);
 const unauthorized = () => error("请先登录账号。", 401);
 const notFound = () => error("找不到这段私人旅程。", 404);
 const bodySchema = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("start"), storyId: z.uuid(), intention: z.union([z.literal(""), z.enum(INTENTIONS)]).optional() }),
+  z.object({ action: z.literal("start"), storyId: z.uuid(), intention: z.union([z.literal(""), z.enum(INTENTIONS)]).optional(), awareness: z.string().trim().max(500).optional() }),
   z.object({ action: z.literal("delete_story"), storyId: z.uuid() }),
   z.object({ action: z.literal("enter"), journeyId: z.uuid(), consent: z.boolean() }),
   z.object({ action: z.literal("scene"), journeyId: z.uuid(), revision: z.number().int().min(0), index: z.number().int().min(1).max(20) }),
@@ -69,7 +69,7 @@ export async function POST(request: Request) {
       return response({ deleted: true });
     }
     if (body.action === "start") {
-      const created = await createPrivateJourney(userId, body.storyId, body.intention || undefined);
+      const created = await createPrivateJourney(userId, body.storyId, body.intention || undefined, body.awareness);
       return created ? response(created, 201) : notFound();
     }
     const saved = await loadPrivateJourney(userId, body.journeyId);

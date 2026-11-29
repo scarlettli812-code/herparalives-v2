@@ -122,8 +122,12 @@ export default function CreationWizard({ id, draft, remaining, modelAvailable, o
         </div>
         <div className="pl-fields">{Object.entries(fields).map(([field, label]) => {
           const key = field as keyof typeof fields;
-          return <label key={field}>{label}<input value={profile[key]} maxLength={key === "name" ? 24 : 240}
-            onChange={(e) => setProfile({ ...profile, [key]: e.target.value })} /></label>;
+          const props = { value: profile[key], maxLength: key === "name" ? 24 : 240,
+            onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+              setProfile({ ...profile, [key]: e.target.value }) };
+          return <label key={field}>{label}
+            {["name", "age", "occupation", "stage"].includes(key) ? <input {...props} /> : <textarea {...props} rows={2} />}
+          </label>;
         })}</div>
       </>}
       {step === 3 && <>

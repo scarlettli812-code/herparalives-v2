@@ -79,9 +79,12 @@ export async function loadPrivateJourney(userId: string, id: string) {
   if (story) return { journey, bundle: { ...story.bundle, intention: journey.intention ?? story.bundle.intention } };
 }
 
-export async function createPrivateJourney(userId: string, storyId: string, intention?: string) {
+export async function createPrivateJourney(userId: string, storyId: string, intention?: string, awareness?: string) {
   if (!await loadPrivateStory(userId, storyId)) return;
-  const rows = await privateRest("personal_journeys?select=id", "POST", { user_id: userId, story_id: storyId, intention });
+  const rows = await privateRest("personal_journeys?select=id", "POST", {
+    user_id: userId, story_id: storyId, intention,
+    ...(awareness && { reflection_note: { agreement: null, selectedPrompt: null, note: awareness } }),
+  });
   return z.array(privateJourney.pick({ id: true })).parse(rows)[0];
 }
 

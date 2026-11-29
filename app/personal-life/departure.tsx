@@ -18,7 +18,7 @@ export function jobLabel(job: GenerationSummary) {
 export default function Departure({ initial, onExit, onStart }: {
   initial: GenerationSummary;
   onExit: () => void;
-  onStart: (id: string, intention: string) => Promise<void>;
+  onStart: (id: string, intention: string, awareness?: string) => Promise<void>;
 }) {
   const [job, setJob] = useState(initial);
   const [round, setRound] = useState(0);
@@ -27,6 +27,7 @@ export default function Departure({ initial, onExit, onStart }: {
   const [revealed, setRevealed] = useState<Card>();
   const [intention, setIntention] = useState("");
   const [note, setNote] = useState("");
+  const [keepNote, setKeepNote] = useState(false);
   const [error, setError] = useState("");
   const [paused, setPaused] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -89,7 +90,7 @@ export default function Departure({ initial, onExit, onStart }: {
           <option value="">跳过体验意图</option>{INTENTIONS.map((option) => <option key={option}>{option}</option>)}
         </select>
       </label>
-      {job.status === "ready" && job.story_id && <button className="primary" onClick={() => action(() => onStart(job.story_id!, intention))}>揭晓专属故事卡</button>}
+      {job.status === "ready" && job.story_id && <button className="primary" onClick={() => action(() => onStart(job.story_id!, intention, keepNote ? note : undefined))}>揭晓专属故事卡</button>}
       {round < ROUNDS.length && <h2>{ROUNDS[round]}</h2>}
       {revealed ? <div className="pl-card-reading">
         <p aria-hidden="true" className="pl-card-symbol">{revealed.symbol}</p>
@@ -110,7 +111,10 @@ export default function Departure({ initial, onExit, onStart }: {
       <p className="pl-muted">牌卡用于启发思考，故事路线与结局由你在故事里的选择决定。</p>
       <details><summary>停一下，写下此刻的觉察</summary>
         <p>感受一次呼吸，留意现在浮现了什么。</p>
-        <label>仅在此页暂存<textarea value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} /></label>
+        <label>写给自己<textarea value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} /></label>
+        <label className="pl-consent"><input type="checkbox" checked={keepNote} onChange={(e) => setKeepNote(e.target.checked)} />
+          进入故事时存到私人觉察。发送给 AI 前会在回望页另外征求同意。
+        </label>
       </details>
       {history.length > 0 && <details><summary>已抽到的牌</summary><ul>{history.map((card) =>
         <li key={card.id}>{card.symbol} {card.name} · {card.prompt}</li>)}</ul></details>}
