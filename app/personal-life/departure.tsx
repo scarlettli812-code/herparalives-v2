@@ -72,9 +72,9 @@ export default function Departure({ initial, onExit, onStart }: {
     setCards(next < ROUNDS.length ? drawOptions(next, history.map(({ id }) => id)) : []);
     setRevealed(undefined);
   }
-  return <section className="pl-departure">
+  return <section className="reader pl-departure">
     <div className="pl-ritual-intro">
-      <p className="pl-kicker">启程仪式</p><h1>去见另一个她</h1>
+      <p className="eyebrow">启程仪式</p><h1>去见另一个她</h1>
       <p role="status">{jobLabel(job)} · {job.status === "ready" ? 5 : Math.floor(Math.max(0, job.stage - 1) / 2)} / 5 章已审校</p>
       {active && <p>请保持此页打开以推进下一个生成阶段。离开后可以从已保存的阶段继续。</p>}
       {error && <p role="alert" className="pl-error">{error}</p>}
@@ -92,15 +92,15 @@ export default function Departure({ initial, onExit, onStart }: {
       </label>
       {job.status === "ready" && job.story_id && <button className="primary" onClick={() => action(() => onStart(job.story_id!, intention, keepNote ? note : undefined))}>揭晓专属故事卡</button>}
       {round < ROUNDS.length && <h2>{ROUNDS[round]}</h2>}
-      {revealed ? <div className="pl-card-reading">
+      {revealed ? <div className="coach pl-card-reading">
         <p aria-hidden="true" className="pl-card-symbol">{revealed.symbol}</p>
         <h3>{revealed.name} · {revealed.english}</h3><p>{revealed.meaning} · {revealed.reading}</p>
         <blockquote>{revealed.prompt}</blockquote>
         <button className="secondary" onClick={() => nextRound(Math.min(round + 1, ROUNDS.length))}>收起牌卡</button>
       </div> : cards.length > 0 && <div className="pl-card-hand">{cards.map((card, index) =>
-        <button key={card.id} className="pl-card-back" aria-label={`翻开第 ${index + 1} 张牌`} onClick={() => {
+        <button key={card.id} className="tarot-card-back pl-card-back" aria-label={`翻开第 ${index + 1} 张牌`} onClick={() => {
           setRevealed(card); setHistory([...history, card]);
-        }}>✧</button>)}</div>}
+        }}><span className="tarot-card-seal">HER PARALLEL LIVES</span><span aria-hidden="true">✧</span></button>)}</div>}
       <div className="pl-actions">
         {round < ROUNDS.length ? <>
           {!revealed && <button className="pl-link" onClick={() => nextRound(round + 1)}>跳过这一轮</button>}

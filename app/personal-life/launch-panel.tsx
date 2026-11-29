@@ -34,10 +34,10 @@ export default function LaunchPanel({ onStart, reloadLibrary, onMode }: {
     modelAvailable={data.modelAvailable} onExit={close} onJob={(next) => { setDraft(undefined); setJob(next); }} />;
 
   const active = data?.jobs.find(({ status }) => status === "queued" || status === "running");
-  return <section className="pl-entry">
+  return <section className="reader pl-entry">
     <div className="pl-entry-copy">
-      <p className="pl-kicker">我的平行人生</p><h1>如果人生能够重新展开一次</h1>
-      <p>有没有一个问题，你反复思考了很久，却始终没有找到自己的答案？你可以创造另一个她，陪她走过与你有关的岔路。</p>
+      <p className="eyebrow">我的平行人生</p><h1>如果人生能够重新展开一次</h1>
+      <p className="prose">有没有一个问题，你反复思考了很久，却始终没有找到自己的答案？你可以创造另一个她，陪她走过与你有关的岔路。</p>
       <p>五章十五次选择，多条人生路线。每章有 Coach 回望，结局后可以保存完整的综合回望。体验约 20–30 分钟，故事准备时可以抽取启示牌。</p>
       {loading && <p role="status">正在检查内测资格…</p>}
       {error === "请先登录账号。" ? <Link className="primary" href="/#collection">登录后查看内测资格</Link>

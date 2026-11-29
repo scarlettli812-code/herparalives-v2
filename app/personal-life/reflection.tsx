@@ -34,7 +34,7 @@ function Citations({ ids, facts }: { ids: string[]; facts: ReflectionFacts }) {
 }
 
 export function PersonalPortrait({ bundle }: { bundle: PersonalStory }) {
-  return <div className={"pl-portrait pl-portrait-" + bundle.portrait}><img src={portraits[bundle.portrait]} alt={bundle.story.card.name + "的虚构人物牌面"} /></div>;
+  return <div className="pl-portrait relic-front"><img src={portraits[bundle.portrait]} alt={bundle.story.card.name + "的虚构人物牌面"} /></div>;
 }
 
 type Props = {
@@ -81,7 +81,7 @@ export default function PersonalReflection({ bundle, facts, report, status, init
       <header className="pl-prologue">
         <PersonalPortrait bundle={bundle} />
         <div>
-          <p className="pl-kicker">回望序章</p>
+          <p className="eyebrow">回望序章</p>
           <h1>{report?.reflectionTitle ?? ending.title}</h1>
           <p className="pl-byline">{story.card.name} · {story.card.tagline}</p>
           <dl className="pl-brief">
@@ -146,7 +146,7 @@ export default function PersonalReflection({ bundle, facts, report, status, init
             {[{ option: alternative.option, chosen: true, value: report.alternativePaths.chosenValue },
               { option: unchosen, chosen: false, value: report.alternativePaths.unchosenValue }].map(({ option, chosen, value }) =>
               <div key={option.id}>
-                <p className="pl-kicker">{chosen ? "本局实际选择" : "故事中的既有备选 · 未发生"}</p>
+                <p className="eyebrow">{chosen ? "本局实际选择" : "故事中的既有备选 · 未发生"}</p>
                 <h3>{option.text}</h3><p>{value}</p>
                 {chosen && option.outcome && <p><strong>实际后果</strong>　{option.outcome}</p>}
                 <dl className="pl-brief">{option.gain && <><dt>可能的获得</dt><dd>{option.gain}</dd></>}<dt>要承担的代价</dt><dd>{option.cost}</dd>{option.unknown && <><dt>未知</dt><dd>{option.unknown}</dd></>}</dl>

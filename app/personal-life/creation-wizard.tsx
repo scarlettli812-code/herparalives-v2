@@ -74,8 +74,8 @@ export default function CreationWizard({ id, draft, remaining, modelAvailable, o
     setStep(step + 1);
   }
 
-  return <section className="pl-create" aria-labelledby="creation-title">
-    <p className="pl-kicker">创建个人故事 · {step + 1} / 4</p>
+  return <section className="reader pl-create" aria-labelledby="creation-title">
+    <p className="eyebrow">创建个人故事 · {step + 1} / 4</p>
     <h1 id="creation-title">{titles[step]}</h1>
     <fieldset disabled={busy}>
       {step === 0 && <>
@@ -109,7 +109,7 @@ export default function CreationWizard({ id, draft, remaining, modelAvailable, o
         <p>她的人生可以从你的议题出发。下面是可编辑的虚构设定。</p>
         {stale && <p role="status">议题已更新，请重新核对她的角色设定。</p>}
         <div className="pl-character">
-          <div className={"pl-portrait pl-portrait-" + profile.portrait}><img src={portraits[profile.portrait]} alt="虚构人物牌面预览" /></div>
+          <div className="pl-portrait relic-front"><img src={portraits[profile.portrait]} alt="虚构人物牌面预览" /></div>
           <div><h2>{profile.name || "她的名字"}</h2><p>{profile.occupation || "她的故事由你确认"}</p>
             <div className="pl-actions">{PORTRAITS.map((portrait, i) => <button key={portrait} className="secondary"
               aria-pressed={profile.portrait === portrait} onClick={() => setProfile({ ...profile, portrait })}>{illustrations[i]}</button>)}</div>
