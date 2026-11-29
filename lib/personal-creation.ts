@@ -13,15 +13,38 @@ export const PREFERENCES = ["选择难度", "冲突强度", "戏剧程度", "现
 
 const required = z.string().trim().min(1).max(240);
 const score = z.number().int().min(1).max(5);
-export function hasSituationDetails(text: string) {
-  const characters = [...text.replace(/[^\p{L}\p{N}]/gu, "")];
-  return characters.length >= 8 && new Set(characters).size >= 4 &&
-    !/^(.{1,4})\1+$/u.test(characters.join(""));
+const note = (max: number) => z.string().trim().max(max).default("");
+export const lifeNotesSchema = z.object({
+  lifeStage: note(80),
+  crossroads: note(160),
+  bonds: note(160),
+  longing: note(160),
+  unlived: note(160),
+});
+export type LifeNotes = z.infer<typeof lifeNotesSchema>;
+const emptyNotes: LifeNotes = { lifeStage: "", crossroads: "", bonds: "", longing: "", unlived: "" };
+export function situationCharacters(parts: string[]) {
+  return [...parts.join("").replace(/[^\p{L}\p{N}]/gu, "")];
+}
+export function situationGap(parts: string[]) {
+  const characters = situationCharacters(parts);
+  if (characters.length === 0) return "先留下一点她的生活。一个路口，或一句还没说完的话，就够开始。";
+  if (characters.length < 8 || new Set(characters).size < 4) return "再多写一两句就好：她正处在怎样的日子，眼前有什么放不下。";
+  if (/^(.{1,4})\1+$/u.test(characters.join(""))) return "换一句平常的话吧。重复的字，还不能让故事认出她。";
 }
 export const issueSchema = z.object({
   category: z.enum(THEMES),
-  situation: z.string().trim().max(500).refine(hasSituationDetails),
-  question: z.string().trim().max(240),
+  situation: z.string().trim().max(800).default(""),
+  question: note(240),
+  lifeStage: note(80),
+  crossroads: note(160),
+  bonds: note(160),
+  longing: note(160),
+  unlived: note(160),
+  intention: note(240),
+}).superRefine((issue, ctx) => {
+  if (situationGap([issue.lifeStage, issue.crossroads, issue.bonds, issue.longing, issue.unlived, issue.situation]))
+    ctx.addIssue({ code: "custom", path: ["situation"], message: "处境还不足以让故事出发。" });
 });
 export const coachSchema = z.object({
   question: z.string().trim().max(240),
@@ -40,12 +63,20 @@ export const profileSchema = z.object({
   constraints: required,
   fixedFacts: required,
 });
+const dialogueSchema = z.array(z.object({
+  question: z.string().trim().max(240),
+  answer: z.string().trim().min(1).max(240),
+})).max(3).default([]);
 export const creationSchema = z.object({
   category: z.enum(THEMES),
   originalQuestion: required,
   explorationTheme: required,
   profile: profileSchema,
   preferences: z.tuple([score, score, score, score]),
+  intention: note(240),
+  sourceSituation: z.string().trim().max(800).default(""),
+  lifeNotes: lifeNotesSchema.default(emptyNotes),
+  dialogue: dialogueSchema,
 });
 export type Issue = z.infer<typeof issueSchema>;
 export type CoachClarification = z.infer<typeof coachSchema>;
@@ -69,7 +100,11 @@ export const creationActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("coach"), consent: z.literal(true), issue: issueSchema, answers: z.array(z.object({
     question: required, answer: required,
   })).max(3) }),
-  z.object({ action: z.literal("profile"), consent: z.literal(true), category: z.enum(THEMES), clarification: coachSchema, portrait: z.enum(PORTRAITS) }),
+  z.object({
+    action: z.literal("profile"), consent: z.literal(true), category: z.enum(THEMES), clarification: coachSchema,
+    portrait: z.enum(PORTRAITS), intention: note(240).optional(), sourceSituation: z.string().trim().max(800).optional(),
+    lifeNotes: lifeNotesSchema.optional(), dialogue: dialogueSchema.optional(),
+  }),
   z.object({ action: z.enum(["draft", "enqueue"]), consent: z.literal(true), id: z.uuid(), creation: creationSchema }),
   z.object({ action: z.enum(["advance", "retry", "cancel"]), id: z.uuid() }),
 ]);

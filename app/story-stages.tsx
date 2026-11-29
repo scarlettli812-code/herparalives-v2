@@ -3,24 +3,26 @@ import { DIMENSIONS, DIMENSION_INFO } from "@/lib/dimensions";
 import { journeyState } from "@/lib/journey";
 import type { Story, StoryOption } from "@/lib/story-schema";
 
-export function StoryOpening({ story, onStart, disabled, children }: {
+export function StoryOpening({ story, onStart, disabled, children, attribution = true, footnote }: {
   story: Story;
   onStart: () => void;
   disabled?: boolean;
   children?: ReactNode;
+  attribution?: boolean;
+  footnote?: ReactNode;
 }) {
   return (
     <section className="reader">
       <p className="eyebrow">BEFORE THE STORY BEGINS</p>
       <h1>先认识一下，{story.card.name}。</h1>
-      <p className="notice">
+      {attribution && <p className="notice">
         {story.status === "placeholder"
           ? "原创虚构开发样篇 · AI 辅助起草 · 尚未内容审校"
           : story.inspiredBy
             ? "灵感来自 " + story.inspiredBy.person + " · " + story.inspiredBy.note
             : "原创虚构人物"}
         {story.aiAssisted && story.status !== "placeholder" ? " · AI 辅助创作" : ""}
-      </p>
+      </p>}
       <p className="prose">{story.situation.who}</p>
       <h3>她想要什么</h3>
       <p className="prose">{story.situation.wants}</p>
@@ -36,6 +38,7 @@ export function StoryOpening({ story, onStart, disabled, children }: {
       </div>
       {children}
       <button className="primary" disabled={disabled} onClick={onStart}>故事从这里开始 →</button>
+      {footnote}
     </section>
   );
 }

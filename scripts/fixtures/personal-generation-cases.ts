@@ -17,6 +17,8 @@ export function simulatedGeneration(index: number) {
   const c = cases[index];
   const creation: Creation = {
     category: c.category, originalQuestion: c.question, explorationTheme: c.question, preferences: [3, 3, 2, 5],
+    intention: c.question, sourceSituation: c.setting, dialogue: [],
+    lifeNotes: { lifeStage: "正在重新安排下一年的生活", crossroads: c.setting, bonds: c.partner, longing: c.question, unlived: "" },
     profile: { name: c.name, portrait: index === 1 ? "moon" : index === 2 ? "dawn" : "tarot", age: "三十岁上下",
       occupation: c.occupation, stage: "正在重新安排下一年的生活", situation: c.setting, relations: c.partner,
       resources: "可以调动的半天时间，以及愿意先听一听的同伴。", constraints: "本月能用的额外时间只有两个周末。",

@@ -12,13 +12,17 @@ import {
 import type { PrivateJourney } from "@/server/personal-reflection-store";
 import LaunchPanel from "./launch-panel";
 import { DIMENSION_INFO, DIMENSIONS } from "@/lib/dimensions";
-import { INTENTIONS } from "@/lib/personal-creation";
+import { adaptPersonalPremise, type CreationNotes } from "@/lib/personal-coach";
 import { findFork } from "@/lib/journey";
 import PersonalReflection from "./reflection";
 
 type StoryEntry = { id: string; name: string; title: string };
 type JourneyEntry = Pick<PrivateJourney, "id" | "story_id" | "completed" | "reflection_status">;
-type Listing = { stories: StoryEntry[]; journeys: JourneyEntry[] };
+type Resume = {
+  journeyId: string; storyId: string; name: string; title: string; chapterTitle: string;
+  chapterIndex: number; forkIndex: number; chapterCount: number; completed: boolean; started: boolean; line: string;
+};
+type Listing = { stories: StoryEntry[]; journeys: JourneyEntry[]; resume?: Resume };
 type Loaded = { journey: PrivateJourney; bundle: PersonalStory };
 
 async function request<T>(body?: unknown, id?: string): Promise<T> {
@@ -43,11 +47,13 @@ export default function PersonalLibrary({ demo = false }: { demo?: boolean }) {
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const [launchFocused, setLaunchFocused] = useState(false);
-  const [intention, setIntention] = useState("");
+  const [shelf, setShelf] = useState(false);
+  const [arriving, setArriving] = useState(false);
+  const [intentDraft, setIntentDraft] = useState("");
+  const [editingIntent, setEditingIntent] = useState(false);
   const [font, setFont] = useState(18);
   const [paginated, setPaginated] = useState(false);
   const [motion, setMotion] = useState(true);
-  const [generateOnCompletion, setGenerateOnCompletion] = useState(false);
   const [showReflection, setShowReflection] = useState(false);
   const [requestedId, setRequestedId] = useState<string>();
   const activeId = loaded?.journey.id;
@@ -56,6 +62,7 @@ export default function PersonalLibrary({ demo = false }: { demo?: boolean }) {
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     setRequestedId(params.get("journey") ?? undefined);
+    setShelf(params.get("shelf") === "stories");
     const saved = Number(localStorage.getItem("herpara-personal-font"));
     if (saved >= 16 && saved <= 26) setFont(saved);
     setPaginated(localStorage.getItem("herpara-personal-reader") === "pages");
@@ -75,7 +82,8 @@ export default function PersonalLibrary({ demo = false }: { demo?: boolean }) {
     let cancelled = false;
     request<Loaded>(undefined, requestedId).then((data) => {
       if (cancelled) return;
-      setLoaded(data);
+      setLoaded(present(data));
+      setIntentDraft(present(data).bundle.intention);
       const hash = location.hash;
       setShowReflection(hash === "#reflection" || hash === "#life-insight");
     }).catch((cause: Error) => { if (!cancelled) setError(cause.message); });
@@ -91,7 +99,7 @@ export default function PersonalLibrary({ demo = false }: { demo?: boolean }) {
       inFlight = true;
       try {
         const latest = await request<Loaded>(undefined, activeId);
-        if (!cancelled) setLoaded(latest);
+        if (!cancelled) setLoaded(present(latest));
       } catch {
         // Preserve the already-rendered basic reflection while offline.
       } finally { inFlight = false; }
@@ -99,21 +107,41 @@ export default function PersonalLibrary({ demo = false }: { demo?: boolean }) {
     return () => { cancelled = true; window.clearInterval(timer); };
   }, [activeId, running]);
 
-  async function begin(storyId: string, selectedIntention = "", awareness?: string) {
-    const created = await request<{ id: string }>({ action: "start", storyId, intention: selectedIntention, awareness });
+  function present(data: Loaded) {
+    if (!demo) return data;
+    const raw = sessionStorage.getItem("herpara-demo-notes");
+    if (!raw) return data;
+    try { return { ...data, bundle: adaptPersonalPremise(data.bundle, JSON.parse(raw) as CreationNotes) }; }
+    catch { return data; }
+  }
+  async function begin(storyId: string, awareness?: string) {
+    const created = await request<{ id: string }>({ action: "start", storyId, awareness });
     await open(created.id);
   }
-  const start = (storyId: string) => perform(() => begin(storyId, intention));
+  const start = (storyId: string) => perform(() => begin(storyId));
 
   async function open(id: string, reflection = false) {
-    const next = await request<Loaded>(undefined, id);
+    const next = present(await request<Loaded>(undefined, id));
     setLoaded(next);
-    setIntention("");
+    setIntentDraft(next.bundle.intention);
+    setEditingIntent(false);
     setLaunchFocused(false);
-    setGenerateOnCompletion(false);
+    setShelf(false);
     setShowReflection(reflection);
+    setArriving(sessionStorage.getItem("herpara-enter-story") === "1");
+    sessionStorage.removeItem("herpara-enter-story");
     history.replaceState(null, "", "/personal-life?journey=" + id + (reflection ? "#reflection" : ""));
     window.scrollTo(0, 0);
+  }
+
+  function openShelf() {
+    setShelf(true);
+    history.replaceState(null, "", "/personal-life?shelf=stories");
+    window.scrollTo(0, 0);
+  }
+  function closeShelf() {
+    setShelf(false);
+    history.replaceState(null, "", "/personal-life");
   }
 
   function enterReflection() {
@@ -134,6 +162,8 @@ export default function PersonalLibrary({ demo = false }: { demo?: boolean }) {
     setLoaded(undefined);
     setRequestedId(undefined);
     setShowReflection(false);
+    setShelf(false);
+    setArriving(false);
     history.replaceState(null, "", "/personal-life");
     await perform(async () => setListing(await request<Listing>()));
   }
@@ -186,14 +216,18 @@ export default function PersonalLibrary({ demo = false }: { demo?: boolean }) {
   }
 
   return (
-    <main className={`museum immersive screen-${screen}${loaded ? " personal-story-flow" : " personal-museum"}${motion ? "" : " motion-paused"}`}>
+    <main className={`museum immersive screen-${screen}${loaded ? " personal-story-flow" : " personal-museum"}${arriving ? " pl-arriving" : ""}${motion ? "" : " motion-paused"}`}>
       <VortexScene active={false} paused={!motion} />
       <header className="game-hud">
-        {loaded ? <button className="game-back" onClick={() => { if (reflecting) backToEnding(); else void showList(); }}>
-          ← {reflecting ? "结局" : "我的平行人生"}
+        {loaded || shelf ? <button className="game-back" onClick={() => {
+          if (reflecting) backToEnding();
+          else if (shelf && !loaded) closeShelf();
+          else void showList();
+        }}>
+          ← {reflecting ? "结局" : shelf && !loaded ? "返回" : "我的平行人生"}
         </button> :
           <Link className="game-back" href="/#home">← 主界面</Link>}
-        <span className="game-location">{reflecting ? "综合回望" : story?.card.tagline ?? "我的平行人生"}</span>
+        <span className="game-location">{reflecting ? "综合回望" : shelf && !loaded ? "我的全部故事" : story?.card.tagline ?? "我的平行人生"}</span>
         <div className="hud-tools">
           <button className="motion-toggle" aria-label={motion ? "暂停动效" : "开启动效"} aria-pressed={!motion}
             onClick={() => { setMotion(!motion); localStorage.setItem("herpara-personal-motion", motion ? "off" : "on"); }}>
@@ -212,40 +246,47 @@ export default function PersonalLibrary({ demo = false }: { demo?: boolean }) {
         </div>
       )}
       {!loaded && <div className={"pl-shell" + (motion ? " pl-motion" : "")}>
-      <LaunchPanel demo={demo} hasArchive={Boolean(listing?.stories.length)} onStart={begin} onMode={setLaunchFocused}
-        reloadLibrary={async () => { try { setListing(await request<Listing>()); } catch { /* The entry handles unavailability. */ } }} />
-      {listing?.stories.length && !launchFocused ? <div className="pl-library" id="personal-archive">
-        <h2>我的私人故事</h2>
-        {listing?.stories.map((entry) => <section key={entry.id}>
-          <h3>{entry.name} · {entry.title}</h3>
-          <label className="pl-replay-intention">重玩意图（选填）<select value={intention} onChange={(e) => setIntention(e.target.value)}>
-            <option value="">不设置</option>{INTENTIONS.map((option) => <option key={option}>{option}</option>)}
-          </select></label>
-          <button className="secondary" disabled={pending} onClick={() => start(entry.id)}>重新体验</button>
-          <button className="pl-link" disabled={pending} onClick={() => {
-            if (!window.confirm("删除这段私人故事、所有体验进度及回望？")) return;
-            void perform(async () => {
-              await request({ action: "delete_story", storyId: entry.id });
-              setListing(await request<Listing>());
-            });
-          }}>删除故事</button>
-          {listing.journeys.filter(({ story_id }) => story_id === entry.id).map((journey, index) =>
-            <button className="pl-link" key={journey.id} disabled={pending} onClick={() => perform(() => open(journey.id, journey.completed))}>
-              {journey.completed ? (journey.reflection_status === "generating" ? "已完成 · 正在生成回望" : "查看综合回望") : "继续体验"} · 第 {listing.journeys.filter(({ story_id }) => story_id === entry.id).length - index} 次
-            </button>)}
-        </section>)}
-      </div> : null}
+      {!shelf && <LaunchPanel demo={demo} hasArchive={Boolean(listing?.stories.length)} onStart={begin} onMode={setLaunchFocused}
+        reloadLibrary={async () => { try { setListing(await request<Listing>()); } catch { /* The entry handles unavailability. */ } }} />}
+      {!shelf && !launchFocused && listing && <ResumeCard listing={listing} pending={pending}
+        onOpen={(id, reflection) => perform(() => open(id, reflection))} onShelf={openShelf} />}
+      {shelf && listing && <StoryShelf listing={listing} pending={pending}
+        onOpen={(id, reflection) => perform(() => open(id, reflection))}
+        onReplay={(id) => start(id)}
+        onDelete={(id) => {
+          if (!window.confirm("删除这段私人故事、所有体验进度及回望？")) return;
+          void perform(async () => {
+            await request({ action: "delete_story", storyId: id });
+            setListing(await request<Listing>());
+          });
+        }} />}
       </div>}
       {loaded && story && facts && (
         <>
-          {screen === "situation" && <StoryOpening story={story} disabled={pending} onStart={() => perform(async () => {
-            await saveReading({ action: "enter", consent: generateOnCompletion });
-          })}>
-            <label className="notice personal-story-consent">
-              <input type="checkbox" checked={generateOnCompletion}
-                onChange={(event) => setGenerateOnCompletion(event.target.checked)} />
-              {demo ? "完成故事后自动展开回望。" : "完成故事后生成深度回望。同意把已确认的脱敏主题、虚构故事和本局路径发送至当前 AI 服务。"}
-            </label>
+          {screen === "situation" && <StoryOpening story={story} attribution={false} disabled={pending}
+            footnote={<p className="pl-quiet-note">这是一段虚构的人生，供你体会，不作建议。</p>}
+            onStart={() => perform(async () => { await saveReading({ action: "enter", consent: false }); })}>
+            <div className="personal-intent">
+              {editingIntent ? <>
+                <label>你希望在这段故事里看清什么
+                  <textarea rows={2} maxLength={240} value={intentDraft} onChange={(event) => setIntentDraft(event.target.value)} />
+                </label>
+                <button type="button" className="secondary" disabled={pending || !intentDraft.trim()} onClick={() => perform(async () => {
+                  const text = intentDraft.trim();
+                  if (demo) {
+                    setLoaded((current) => current && { ...current, bundle: { ...current.bundle, intention: text,
+                      story: { ...current.bundle.story, situation: { ...current.bundle.story.situation, wants: text } } } });
+                  } else {
+                    const saved = await request<{ bundle: PersonalStory }>({ action: "intention", storyId: loaded.journey.story_id, intention: text });
+                    setLoaded((current) => current && { ...current, bundle: saved.bundle });
+                  }
+                  setEditingIntent(false);
+                })}>保存这句心意</button>
+              </> : <>
+                <p className="prose">{loaded.bundle.intention}</p>
+                <button type="button" className="pl-link" onClick={() => { setIntentDraft(loaded.bundle.intention); setEditingIntent(true); }}>改一句心意</button>
+              </>}
+            </div>
           </StoryOpening>}
           {screen === "read" && readerPosition && (
             <StoryReader story={story} chapterIndex={readerPosition.chapterIndex} forkIndex={readerPosition.forkIndex}
@@ -326,4 +367,65 @@ export default function PersonalLibrary({ demo = false }: { demo?: boolean }) {
       <p className="game-endnote">人物与未来均为虚构 · 不替你选择人生</p>
     </main>
   );
+}
+
+function remembered(listing: Listing): Resume | undefined {
+  if (listing.resume) return listing.resume;
+  const journey = listing.journeys.find((item) => !item.completed) ?? listing.journeys[0];
+  const story = listing.stories.find((item) => item.id === journey?.story_id) ?? listing.stories[0];
+  if (!journey || !story) return;
+  return {
+    journeyId: journey.id, storyId: story.id, name: story.name, title: story.title, chapterTitle: "",
+    chapterIndex: 0, forkIndex: 0, chapterCount: 0, completed: journey.completed, started: false,
+    line: journey.completed ? "这段路已经走完，可以回去看看。" : "她还在故事里，等你继续走。",
+  };
+}
+
+function ResumeCard({ listing, pending, onOpen, onShelf }: {
+  listing: Listing; pending: boolean; onOpen: (id: string, reflection: boolean) => void; onShelf: () => void;
+}) {
+  const card = remembered(listing);
+  if (!card) return listing.stories.length
+    ? <button type="button" className="pl-link" onClick={onShelf}>查看我的全部故事</button>
+    : null;
+  const place = card.chapterCount > 0 && card.started && !card.completed
+    ? `第 ${card.chapterIndex + 1} 章 / 共 ${card.chapterCount} 章${card.chapterTitle ? " · " + card.chapterTitle : ""} · 岔路 ${card.forkIndex + 1}`
+    : card.name;
+  return <article className="pl-resume">
+    <p className="eyebrow">WHERE SHE PAUSED</p>
+    <h2>{card.title}</h2>
+    <p className="pl-resume-place">{place}</p>
+    <p>{card.line}</p>
+    <button type="button" className="primary" disabled={pending} onClick={() => onOpen(card.journeyId, card.completed)}>
+      {card.completed ? "回去看看" : "继续"}
+    </button>
+    <button type="button" className="pl-link" onClick={onShelf}>查看我的全部故事</button>
+  </article>;
+}
+
+function StoryShelf({ listing, pending, onOpen, onReplay, onDelete }: {
+  listing: Listing; pending: boolean;
+  onOpen: (id: string, reflection: boolean) => void;
+  onReplay: (storyId: string) => void;
+  onDelete: (storyId: string) => void;
+}) {
+  return <section className="pl-shelf reader">
+    <p className="eyebrow">HER STORIES</p>
+    <h1>我的全部故事</h1>
+    {listing.stories.map((entry) => {
+      const journeys = listing.journeys.filter(({ story_id }) => story_id === entry.id);
+      return <article key={entry.id}>
+        <h2>{entry.title}</h2>
+        <p className="pl-resume-place">{entry.name}</p>
+        <div className="pl-actions">
+          <button type="button" className="secondary" disabled={pending} onClick={() => onReplay(entry.id)}>再走一次</button>
+          <button type="button" className="pl-link" disabled={pending} onClick={() => onDelete(entry.id)}>删除故事</button>
+        </div>
+        {journeys.map((journey, index) => <button type="button" className="pl-link" key={journey.id} disabled={pending}
+          onClick={() => onOpen(journey.id, journey.completed)}>
+          {journey.completed ? (journey.reflection_status === "generating" ? "已走到尽头 · 回望还在写" : "回到结局") : "继续这段"} · 第 {journeys.length - index} 次
+        </button>)}
+      </article>;
+    })}
+  </section>;
 }

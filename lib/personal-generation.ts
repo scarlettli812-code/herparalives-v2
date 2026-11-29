@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { chapterSchema, endingSchema } from "./story-schema.ts";
 import type { Creation } from "./personal-creation.ts";
+import { adaptPersonalPremise } from "./personal-coach.ts";
 import { personalStorySchema, type PersonalStory } from "./personal-reflection.ts";
 
 export const GENERATION_VERSION = "personal-v1.0.0";
@@ -91,8 +92,9 @@ export function assemblePersonalStory(id: string, creation: Creation, blueprint:
   if (!validBlueprint(blueprint) || chapters.length !== 5 || !chapters.every(validChapter))
     throw new Error("Invalid personal story");
   const { profile, explorationTheme, originalQuestion } = creation;
-  return personalStorySchema.parse({
-    originalQuestion, explorationTheme, intention: "未设置体验意图", portrait: profile.portrait,
+  const intention = creation.intention.trim() || explorationTheme;
+  const built = personalStorySchema.parse({
+    originalQuestion, explorationTheme, intention, portrait: profile.portrait,
     story: {
       id, version: GENERATION_VERSION, status: "reviewed", kind: "ordinary", aiAssisted: true, access: "free",
       disclaimer: { text: "这是虚构人生。故事中的选择提供探索线索，不定义你的现实人格。", virtualInstitutions: true },
@@ -103,5 +105,13 @@ export function assemblePersonalStory(id: string, creation: Creation, blueprint:
       situation: { who: profile.situation, wants: explorationTheme, resources: [profile.resources], constraints: [profile.constraints] },
       chapters, endings: blueprint.endings, closingQuestion: blueprint.closingQuestion,
     },
+  });
+  return adaptPersonalPremise(built, {
+    sourceSituation: creation.sourceSituation.trim() || profile.situation,
+    intention,
+    originalQuestion,
+    explorationTheme,
+    lifeNotes: creation.lifeNotes,
+    dialogue: creation.dialogue,
   });
 }

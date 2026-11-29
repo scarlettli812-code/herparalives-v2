@@ -109,16 +109,16 @@ export async function POST(request: Request) {
     const data = parsed.data;
     if (needsSafetySupport(data)) return safety();
     if (data.action === "coach" || data.action === "profile") {
-      if (!llmConfigured()) return fail("AI 暂未开放，你可以手动填写。", 503);
+      if (!llmConfigured()) return fail("这会儿还不能代为往下问，你可以自己写。", 503);
       const input = redactFields(data);
       const out = data.action === "coach"
         ? await privateModel(userId, "coach", CLARIFY_PROMPT, input, coachSchema, { timeoutMs: 18000, maxTokens: 500 })
         : await privateModel(userId, "profile", PROFILE_PROMPT, input, profileSchema, { timeoutMs: 25000, maxTokens: 950 });
-      if (!out.ok) return fail(out.error.code === "limited" ? "此账号当前无法调用 AI，请手动填写或稍后再试。" : "AI 暂时未能回应，你可以手动填写或重试。",
+      if (!out.ok) return fail(out.error.code === "limited" ? "这会儿问得太多了，请先自己写，或稍后再试。" : "这一问没有接住，你可以自己写，或再试一次。",
         out.error.code === "limited" ? 429 : 503);
       return response({ value: redactFields(out.data) });
     }
-    if (data.action !== "draft" && data.action !== "cancel" && !llmConfigured()) return fail("故事 AI 生成暂未开放。", 503);
+    if (data.action !== "draft" && data.action !== "cancel" && !llmConfigured()) return fail("故事这会儿还不能写成，请稍后再来。", 503);
     if (data.action === "advance" && "id" in data) return await advance(userId, data.id);
     if (!("id" in data)) return fail("提交内容无效。", 400);
     return jobResult(await updateGeneration(userId, data.id, data.action,

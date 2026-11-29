@@ -22,9 +22,10 @@ function recognitionConstructor() {
   return browser.SpeechRecognition ?? browser.webkitSpeechRecognition;
 }
 
-export default function SpeechInput({ onText, disabled }: {
+export default function SpeechInput({ onText, disabled, embedded = false }: {
   onText: (text: string) => void;
   disabled?: boolean;
+  embedded?: boolean;
 }) {
   const [supported, setSupported] = useState(false);
   const [listening, setListening] = useState(false);
@@ -56,29 +57,31 @@ export default function SpeechInput({ onText, disabled }: {
       const text = Array.from(results, (result) => result[0]?.transcript ?? "").join("").trim();
       if (text) {
         receiveText.current(text);
-        setMessage("已转成文字，可以修改后再继续。");
+        setMessage(embedded ? "已写入，可改" : "已转成文字，可以修改后再继续。");
       }
     };
     recognition.onerror = ({ error }) => {
       setMessage(error === "not-allowed" || error === "service-not-allowed"
-        ? "麦克风或语音识别权限未开启。你也可以直接打字。"
-        : "这次没有识别成功，可以再试一次或直接打字。");
+        ? "麦克风还没打开。直接写也很好。"
+        : "没听清。可以再试，或直接写。");
     };
     recognition.onend = () => { active.current = null; setListening(false); };
     try {
       recognition.start();
       active.current = recognition;
       setListening(true);
-    } catch { setMessage("暂时无法启动麦克风，可以直接打字。"); }
+    } catch { setMessage("这会儿听不见。直接写也很好。"); }
   }
 
-  return <div className="pl-speech">
-    {supported ? <>
-      <button type="button" className="secondary" disabled={disabled} onClick={toggle} aria-pressed={listening}>
-        {listening ? "停止听写" : "语音输入"}
-      </button>
-      <small>音频可能由浏览器的语音识别服务处理。识别文字可编辑。</small>
-    </> : <small>可直接打字，或使用设备键盘自带的听写。</small>}
-    {(listening || message) && <small role="status">{listening ? "正在听写…" : message}</small>}
-  </div>;
+  if (!supported) return null;
+  return <span className={embedded ? "pl-mic-slot" : "pl-speech"}>
+    <button type="button" className={embedded ? "pl-mic" : "secondary"} disabled={disabled} onClick={toggle}
+      aria-pressed={listening} aria-label={listening ? "停止聆听" : "语音输入"}>
+      {embedded ? <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+        <path d="M12 14.5a3 3 0 0 0 3-3v-5a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3z" fill="none" stroke="currentColor" strokeWidth="1.6" />
+        <path d="M8 11.5a4 4 0 0 0 8 0M12 15.5v2.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+      </svg> : listening ? "停止听写" : "语音输入"}
+    </button>
+    {(listening || message) && <small className="pl-mic-status" role="status">{listening ? "在听" : message}</small>}
+  </span>;
 }

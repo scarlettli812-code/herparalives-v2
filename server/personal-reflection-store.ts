@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import { personalStorySchema, reflectionNoteSchema, type Reflection } from "@/lib/personal-reflection";
+import { buildReflectionFacts, personalStorySchema, reflectionNoteSchema, type Reflection } from "@/lib/personal-reflection";
 
 const projection = "id,story_id,choice_ids,revision,completed,reflection,reflection_version,reflection_status,reflection_started_at,reflection_attempts,reflection_note,intention,last_reviewed,last_feedback,scene_index,started,reflection_consent";
 const privateJourney = z.object({
@@ -53,17 +53,73 @@ export async function privateRest(path: string, method = "GET", body?: unknown) 
 
 export const owner = (userId: string) => "user_id=eq." + encodeURIComponent(userId);
 
+const libraryJourney = z.object({
+  id: z.uuid(),
+  story_id: z.uuid(),
+  completed: z.boolean(),
+  reflection_status: privateJourney.shape.reflection_status,
+  choice_ids: z.array(z.string()).default([]),
+  started: z.boolean().default(false),
+});
+
 export async function privateLibrary(userId: string) {
   const [stories, journeys] = await Promise.all([
     privateRest("personal_stories?select=id,bundle&" + owner(userId) + "&order=created_at.desc&limit=20"),
-    privateRest("personal_journeys?select=id,story_id,completed,reflection_status&" + owner(userId) + "&order=created_at.desc&limit=50"),
+    privateRest("personal_journeys?select=id,story_id,completed,reflection_status,choice_ids,started&" + owner(userId) + "&order=created_at.desc&limit=50"),
   ]);
+  const storyRows = z.array(storedStory).parse(stories);
+  const journeyRows = z.array(libraryJourney).parse(journeys);
+  const bundles = new Map(storyRows.map((row) => [row.id, row.bundle]));
+  const current = journeyRows.find((journey) => !journey.completed) ?? journeyRows[0];
+  const bundle = current && bundles.get(current.story_id);
+  let resume;
+  if (current && bundle) {
+    let located = false;
+    let chapterIndex = 0;
+    let forkIndex = 0;
+    let chapterTitle = bundle.story.chapters[0]?.title ?? "";
+    try {
+      const facts = buildReflectionFacts(bundle, current.choice_ids);
+      const position = facts.next;
+      chapterIndex = position?.chapterIndex ?? Math.max(0, bundle.story.chapters.length - 1);
+      forkIndex = position?.forkIndex ?? 0;
+      chapterTitle = bundle.story.chapters[chapterIndex]?.title ?? chapterTitle;
+      located = Boolean(position) && current.started && !current.completed;
+    } catch { /* A damaged path still shows the story card. */ }
+    const line = current.completed
+      ? "这段路已经走完，可以回去看看。"
+      : !current.started
+        ? "她还在故事开始之前。"
+        : located
+          ? `第 ${chapterIndex + 1} 章 · ${chapterTitle} · 岔路 ${forkIndex + 1}`
+          : "她正停在这一章的回望里。";
+    resume = {
+      journeyId: current.id, storyId: current.story_id, name: bundle.story.card.name,
+      title: bundle.story.card.tagline, chapterTitle, chapterIndex, forkIndex,
+      chapterCount: bundle.story.chapters.length, completed: current.completed, started: current.started, line,
+    };
+  }
   return {
-    stories: z.array(storedStory).parse(stories).map(({ id, bundle }) => ({
-      id, name: bundle.story.card.name, title: bundle.story.card.tagline,
-    })),
-    journeys: z.array(privateJourney.pick({ id: true, story_id: true, completed: true, reflection_status: true })).parse(journeys),
+    stories: storyRows.map(({ id, bundle: item }) => ({ id, name: item.story.card.name, title: item.story.card.tagline })),
+    journeys: journeyRows.map(({ id, story_id, completed, reflection_status }) => ({ id, story_id, completed, reflection_status })),
+    ...(resume && { resume }),
   };
+}
+
+export async function updateStoryIntention(userId: string, storyId: string, intention: string) {
+  const story = await loadPrivateStory(userId, storyId);
+  if (!story) return;
+  const bundle = personalStorySchema.parse({
+    ...story.bundle,
+    intention,
+    story: {
+      ...story.bundle.story,
+      card: { ...story.bundle.story.card, question: intention },
+      situation: { ...story.bundle.story.situation, wants: intention },
+    },
+  });
+  const rows = await privateRest("personal_stories?select=id,bundle&id=eq." + storyId + "&" + owner(userId), "PATCH", { bundle });
+  return z.array(storedStory).parse(rows)[0];
 }
 
 export async function loadPrivateStory(userId: string, id: string) {
@@ -76,7 +132,7 @@ export async function loadPrivateJourney(userId: string, id: string) {
   const journey = z.array(privateJourney).parse(rows)[0];
   if (!journey) return;
   const story = await loadPrivateStory(userId, journey.story_id);
-  if (story) return { journey, bundle: { ...story.bundle, intention: journey.intention ?? story.bundle.intention } };
+  if (story) return { journey, bundle: story.bundle };
 }
 
 export async function createPrivateJourney(userId: string, storyId: string, intention?: string, awareness?: string) {

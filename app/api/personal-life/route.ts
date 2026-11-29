@@ -11,7 +11,7 @@ import { llmConfigured } from "@/server/llm";
 import { PERSONAL_COACH_PROMPT } from "@/server/personal-coach-prompt";
 import {
   claimReflection, createPrivateJourney, finishReflection, loadPrivateJourney, privateLibrary,
-  reflectionStoreConfigured, updatePrivateJourney,
+  reflectionStoreConfigured, updatePrivateJourney, updateStoryIntention,
 } from "@/server/personal-reflection-store";
 
 export const maxDuration = 120;
@@ -31,6 +31,7 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("choose"), journeyId: z.uuid(), revision: z.number().int().min(0), choiceId: z.string().min(1).max(150) }),
   z.object({ action: z.literal("generate"), journeyId: z.uuid(), consent: z.literal(true), includeNote: z.boolean().optional() }),
   z.object({ action: z.literal("note"), journeyId: z.uuid(), note: reflectionNoteSchema }),
+  z.object({ action: z.literal("intention"), storyId: z.uuid(), intention: z.string().trim().min(1).max(240) }),
 ]);
 
 export async function GET(request: Request) {
@@ -71,6 +72,10 @@ export async function POST(request: Request) {
     if (body.action === "start") {
       const created = await createPrivateJourney(userId, body.storyId, body.intention || undefined, body.awareness);
       return created ? response(created, 201) : notFound();
+    }
+    if (body.action === "intention") {
+      const saved = await updateStoryIntention(userId, body.storyId, body.intention);
+      return saved ? response({ intention: saved.bundle.intention, bundle: saved.bundle }) : notFound();
     }
     const saved = await loadPrivateJourney(userId, body.journeyId);
     if (!saved) return notFound();

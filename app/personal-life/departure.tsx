@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { INTENTIONS } from "@/lib/personal-creation";
+import { useEffect, useState } from "react";
 import { drawOptions, INSPIRATION_CARDS, ROUNDS } from "@/lib/personal-ritual";
 import type { GenerationSummary } from "@/server/personal-generation-store";
 import { launchRequest } from "./launch-request";
@@ -24,11 +23,8 @@ export default function Departure({ initial, onExit, onStart }: {
   const [round, setRound] = useState(0);
   const [cards, setCards] = useState(() => drawOptions(0, []));
   const [history, setHistory] = useState<Card[]>([]);
-  const [flipping, setFlipping] = useState<string>();
-  const flipTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => clearTimeout(flipTimer.current), []);
-  const [revealed, setRevealed] = useState<Card>();
-  const [intention, setIntention] = useState("");
+  const [openId, setOpenId] = useState<string>();
+  const [leaving, setLeaving] = useState(false);
   const [note, setNote] = useState("");
   const [keepNote, setKeepNote] = useState(false);
   const [error, setError] = useState("");
@@ -72,42 +68,51 @@ export default function Departure({ initial, onExit, onStart }: {
     finally { setBusy(false); }
   }
   function nextRound(next: number) {
-    clearTimeout(flipTimer.current);
-    setFlipping(undefined);
     setRound(next);
     setCards(next < ROUNDS.length ? drawOptions(next, history.map(({ id }) => id)) : []);
-    setRevealed(undefined);
+    setOpenId(undefined);
   }
-  return <section className="reader pl-departure">
+  const opened = cards.find((card) => card.id === openId);
+  function enterStory() {
+    if (!job.story_id) return;
+    const go = () => action(() => onStart(job.story_id!, "", keepNote ? note : undefined));
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) { void go(); return; }
+    sessionStorage.setItem("herpara-enter-story", "1");
+    setLeaving(true);
+    window.setTimeout(() => { void go(); }, 680);
+  }
+  return <section className={"reader pl-departure" + (leaving ? " is-leaving" : "")}>
     <div className="pl-ritual-intro">
       <h1>去见另一个她</h1>
 
     </div>
     <fieldset disabled={busy} className="pl-ritual-stage">
       {round < ROUNDS.length && <p className="pl-round-title">{ROUNDS[round]}</p>}
-      {revealed ? <div className="coach pl-card-reading">
-        <p aria-hidden="true" className="pl-card-symbol">{revealed.symbol}</p>
-        <h3>{revealed.name} · {revealed.english}</h3><p>{revealed.meaning} · {revealed.reading}</p>
-        <blockquote>{revealed.prompt}</blockquote>
-        <button className="secondary" onClick={() => nextRound(Math.min(round + 1, ROUNDS.length))}>{round < ROUNDS.length - 1 ? "带着这句话，抽下一张" : "收起牌卡"}</button>
-      </div> : cards.length > 0 && <div className="pl-card-hand">{cards.map((card, index) =>
-        <button key={card.id} className={"tarot-card-back pl-card-back" + (flipping === card.id ? " pl-flipping" : "")} disabled={Boolean(flipping)} aria-label={`翻开第 ${index + 1} 张牌`} onClick={() => {
-          setFlipping(card.id);
-          const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches ||
-            localStorage.getItem("herpara-personal-motion") === "off";
-          flipTimer.current = setTimeout(() => {
-            setFlipping(undefined); setRevealed(card); setHistory((previous) => [...previous, card]);
-          }, reduced ? 0 : 290);
-        }}><span className="tarot-card-seal">HER PARALLEL LIVES</span><span aria-hidden="true">✧</span></button>)}</div>}
+      {cards.length > 0 && <div className={"pl-card-hand" + (openId ? " is-focused" : "")}>{cards.map((card) =>
+        <div key={card.id} className={"pl-flip" + (openId === card.id ? " is-open" : "") + (openId && openId !== card.id ? " is-rest" : "")}>
+          <button type="button" className="pl-flip-face pl-flip-back" disabled={Boolean(openId)} aria-label={`翻开${card.name}`}
+            onClick={() => { setOpenId(card.id); setHistory((previous) => previous.some((item) => item.id === card.id) ? previous : [...previous, card]); }}>
+            <span className="pl-back-pattern" aria-hidden="true" />
+            <span className="pl-back-seal" aria-hidden="true">✧</span>
+          </button>
+          <div className="pl-flip-face pl-flip-front" aria-hidden={openId !== card.id} inert={openId === card.id ? undefined : true}>
+            <p aria-hidden="true" className="pl-card-symbol">{card.symbol}</p>
+            <h3>{card.name}</h3>
+            <p>{card.meaning}</p>
+            <blockquote>{card.prompt}</blockquote>
+            <button type="button" className="secondary" onClick={() => nextRound(Math.min(round + 1, ROUNDS.length))}>
+              {round < ROUNDS.length - 1 ? "带着这句话，抽下一张" : "收起牌卡"}
+            </button>
+          </div>
+        </div>)}</div>}
       <div className="pl-actions">
         {round < ROUNDS.length ? <>
-          {!revealed && <button className="pl-link" onClick={() => nextRound(round + 1)}>跳过这一轮</button>}
-          <button className="pl-link" onClick={() => nextRound(ROUNDS.length)}>结束抽卡</button>
+          {!opened && <button type="button" className="pl-link" onClick={() => nextRound(round + 1)}>跳过这一轮</button>}
+          <button type="button" className="pl-link" onClick={() => nextRound(ROUNDS.length)}>结束抽卡</button>
         </> : history.length < INSPIRATION_CARDS.length &&
-          <button className="secondary" onClick={() => { setRevealed(undefined); setCards(drawOptions(round, history.map(({ id }) => id))); }}>自由抽牌</button>}
+          <button type="button" className="secondary" onClick={() => { setOpenId(undefined); setCards(drawOptions(round, history.map(({ id }) => id))); }}>自由抽牌</button>}
       </div>
-      {job.status === "ready" && job.story_id && <button className="primary pl-ritual-enter" onClick={() =>
-        action(() => onStart(job.story_id!, intention, keepNote ? note : undefined))}>打开专属故事</button>}
+      {job.status === "ready" && job.story_id && <button type="button" className="primary pl-ritual-enter" onClick={enterStory}>打开专属故事</button>}
       <div className="pl-ritual-footer">
       <div className="pl-generation-status">
         <p role="status">{jobLabel(job)}<small>{completedChapters} / 5 章已审校</small></p>
@@ -122,18 +127,11 @@ export default function Departure({ initial, onExit, onStart }: {
       })}>从上一个已保存阶段重试</button>}
       <details className="pl-ritual-options">
       <summary>出发前的小记</summary>
-      <details><summary>给这趟旅程留一个意图（选填）</summary>
-      <label>出发之前，你想带着怎样的好奇心？
-        <select value={intention} onChange={(e) => setIntention(e.target.value)}>
-          <option value="">跳过体验意图</option>{INTENTIONS.map((option) => <option key={option}>{option}</option>)}
-        </select>
-      </label>
-      </details>
       <details><summary>停一下，写下此刻的觉察</summary>
         <p>感受一次呼吸，留意现在浮现了什么。</p>
         <label>写给自己<textarea value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} /></label>
         <label className="pl-consent"><input type="checkbox" checked={keepNote} onChange={(e) => setKeepNote(e.target.checked)} />
-          进入故事时存到私人觉察。发送给 AI 前会在回望页另外征求同意。
+          进入故事时，写进只属于你的觉察。若以后要写进回望，会再问你一次。
         </label>
       </details>
       {history.length > 0 && <details><summary>已抽到的牌</summary><ul>{history.map((card) =>

@@ -40,14 +40,16 @@ export default function LaunchPanel({ onStart, reloadLibrary, onMode, demo = fal
     <div className="pl-entry-hero">
       <div className="pl-entry-copy">
         <h1>把现实里的问号，<br />放进另一段人生。</h1>
-        <p className="prose">写下一件你正在犹豫的事，AI 会把它写成一段由你选择走向的故事。走到结局后，Coach 会陪你回看这些选择，换个角度看看最初的问题。</p>
+        <div className="prose pl-entry-verse">
+          <p>写下她正站着的路口。<br />另一段日子，从这里分开。</p>
+          <p>你替她往下走。<br />走到尽头，再回头看。</p>
+        </div>
         {loading && <p role="status">正在为你打开这段旅程…</p>}
         {error === "请先登录账号。" ? <Link className="primary" href="/#collection">登录后创建故事</Link>
           : error && <p className="pl-error" role="alert">{error} <button className="pl-link" onClick={refresh}>重试</button></p>}
         {active ? <button className="primary" onClick={() => setJob(active)}>继续准备这段人生</button>
           : data && <button className="primary" onClick={() => setDraft({ id: crypto.randomUUID() })}>创建我的故事</button>}
-        {data && !data.modelAvailable && <p className="pl-muted" role="status">故事生成暂未开放。</p>}
-        {hasArchive && <a className="pl-link pl-archive-link" href="#personal-archive">继续或回看我的故事</a>}
+        {data && !data.modelAvailable && <p className="pl-muted" role="status">故事这会儿还不能写成。</p>}
         <p className="pl-unlock-note">付费开启，或用五种人生碎片各一枚兑换一次。</p>
       </div>
     </div>
