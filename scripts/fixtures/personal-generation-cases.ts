@@ -1,3 +1,5 @@
+import { libraryTrial } from "./personal-reading-sample.ts";
+
 // Simulated model outputs for deterministic schema, path, and end-to-end checks.
 import { type Creation } from "../../lib/personal-creation.ts";
 import { type Blueprint, type GeneratedChapter, endingRequirements, graphContract } from "../../lib/personal-generation.ts";
@@ -20,7 +22,8 @@ export function simulatedGeneration(index: number) {
       resources: "可以调动的半天时间，以及愿意先听一听的同伴。", constraints: "本月能用的额外时间只有两个周末。",
       fixedFacts: "她需要维持现有的基本开支，并且不会用借款维持试行。"},
   };
-  const titles = ["桌上的那封信", "两份日程", "出现的缺口", "把条件说清", "下个星期二"];
+  const authored = index === 0 ? libraryTrial : undefined;
+  const titles = authored?.map(({ title }) => title) ?? ["桌上的那封信", "两份日程", "出现的缺口", "把条件说清", "下个星期二"];
   const events = [
     "她在日历边上写下两次空白，把要问的问题留到下班后。",
     "她把两张日程平摊在窗边，逐项算过出门和回来的时间。",
@@ -81,16 +84,18 @@ export function simulatedGeneration(index: number) {
   ];
   const chapters: GeneratedChapter[] = titles.map((title, chapterIndex) => ({
     id: `chapter-${chapterIndex + 1}`, title, coach: {},
-    coachDefault: "这一章里，她改变了时间的安排。条件清楚之后，哪一个需要变得更容易被看见？",
+    coachDefault: authored?.[chapterIndex].coach ?? "这一章里，她改变了时间的安排。条件清楚之后，哪一个需要变得更容易被看见？",
     forks: graphContract(chapterIndex).map(({ id, options }, forkIndex) => ({
       id, scenes: chapterIndex === 0 && forkIndex === 0 ? openingPassages[index]
+        : authored ? [authored[chapterIndex].scenes[forkIndex]]
         : forkIndex === 0 ? [events[chapterIndex]]
         : [`${c.partner}推过一张空白的值班纸。她把${c.project}的截止时间抄到右上角，留着下面几行继续商量。`],
       echoes: chapterIndex > 0 && forkIndex === 0 ? graphContract(chapterIndex - 1)[3].options.map(({ sets }, i) =>
-        ({ ifFlag: sets[0], text: `上周的安排还有一点余波。${consequences[3][i]}` })) : [],
+        ({ ifFlag: sets[0], text: authored ? authored[chapterIndex - 1].choices[3][i][1] : `上周的安排还有一点余波。${consequences[3][i]}` })) : [],
       prompt: prompts[forkIndex],
       options: options.map((option, i) => ({
-        ...option, text: actions[forkIndex][i], outcome: consequences[forkIndex][i],
+        ...option, text: authored?.[chapterIndex].choices[forkIndex][i][0] ?? actions[forkIndex][i],
+        outcome: authored?.[chapterIndex].choices[forkIndex][i][1] ?? consequences[forkIndex][i],
         gain: ["可观察的试行时间", "可以分担的具体工作", "保留重新决定的余地"][i],
         cost: ["她能试的范围会变小。", "双方需要花时间磨合。", "眼前的一些机会暂时搁下。"][i],
         unknown: ["现在的节奏能否持续", "对方忙起来还能否接手", "变化后的条件是否仍可用"][i],

@@ -13,9 +13,14 @@ export const PREFERENCES = ["选择难度", "冲突强度", "戏剧程度", "现
 
 const required = z.string().trim().min(1).max(240);
 const score = z.number().int().min(1).max(5);
+export function hasSituationDetails(text: string) {
+  const characters = [...text.replace(/[^\p{L}\p{N}]/gu, "")];
+  return characters.length >= 8 && new Set(characters).size >= 4 &&
+    !/^(.{1,4})\1+$/u.test(characters.join(""));
+}
 export const issueSchema = z.object({
   category: z.enum(THEMES),
-  situation: z.string().trim().min(1).max(500),
+  situation: z.string().trim().max(500).refine(hasSituationDetails),
   question: z.string().trim().max(240),
 });
 export const coachSchema = z.object({
