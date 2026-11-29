@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { creationSchema, situationGap } from "./personal-creation.ts";
-import { adaptPersonalPremise, isStockQuestion, respondAsCoach } from "./personal-coach.ts";
+import { adaptPersonalPremise, demoProfile, groundProfile, isStockQuestion, respondAsCoach } from "./personal-coach.ts";
 import { sampleStory } from "../content/stories/sample.ts";
 
 test("a short note asks for length, and a long empty note names what is missing", () => {
@@ -75,4 +75,21 @@ test("a fixture about work adopts a heartbroken premise", () => {
   assert.match(adapted.story.situation.who, /失恋/);
   assert.match(adapted.story.situation.wants, /失去/);
   assert.match(adapted.story.card.tagline + adapted.story.chapters[0].title + adapted.story.chapters[0].forks[0].scenes[0], /失恋/);
+});
+
+
+test("personal role details reflect her situation and Coach answers", () => {
+  const situation = "我在社区图书馆工作，最近同事邀请我周末参与流动阅读项目，馆里排班很紧。";
+  const context = { dialogue: [{ question: "你手里有什么？", answer: "朋友愿意帮我顶一次班。" }] };
+  const draft = demoProfile(situation, context, "moon");
+  assert.match(draft.relations, /同事邀请/);
+  assert.match(draft.resources, /顶一次班/);
+  assert.match(draft.constraints, /排班很紧/);
+  assert.match(draft.fixedFacts, /社区图书馆|流动阅读/);
+  const ai = groundProfile({ ...draft, relations: "受到邻居反对", constraints: "需要还信用卡" }, situation, context);
+  assert.doesNotMatch(ai.relations + ai.constraints, /邻居|信用卡/);
+  assert.match(ai.constraints, /排班很紧/);
+  const unrelated = demoProfile("我想过一种不一样的生活。", {}, "moon");
+  assert.match(unrelated.relations, /未提及/);
+  assert.match(unrelated.resources, /未提及/);
 });

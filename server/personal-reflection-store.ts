@@ -1,6 +1,8 @@
 import "server-only";
 import { z } from "zod";
-import { buildReflectionFacts, personalStorySchema, reflectionNoteSchema, type Reflection } from "@/lib/personal-reflection";
+import { buildReflectionFacts, personalJourneyFragments, personalStorySchema, reflectionNoteSchema, type Reflection } from "@/lib/personal-reflection";
+
+import { emptyDimensionState } from "@/lib/dimensions";
 
 const projection = "id,story_id,choice_ids,revision,completed,reflection,reflection_version,reflection_status,reflection_started_at,reflection_attempts,reflection_note,intention,last_reviewed,last_feedback,scene_index,started,reflection_consent";
 const privateJourney = z.object({
@@ -96,6 +98,35 @@ export async function privateLibrary(userId: string) {
     journeys: journeyRows.map(({ id, story_id, completed, reflection_status }) => ({ id, story_id, completed, reflection_status })),
     ...(resume && { resume }),
   };
+}
+
+const fragmentJourney = z.object({
+  id: z.uuid(),
+  choice_ids: z.array(z.string()).max(32),
+  personal_stories: z.object({ bundle: personalStorySchema }),
+});
+
+export async function privateFragments(userId: string) {
+  const fragments = emptyDimensionState();
+  let after = "";
+  for (;;) {
+    const rows = await privateRest(
+      "personal_journeys?select=id,choice_ids,personal_stories!inner(bundle)&" + owner(userId) +
+      "&personal_stories." + owner(userId) + "&revision=gte.1&order=id.asc&limit=50" +
+      (after ? "&id=gt." + after : ""),
+    );
+    const page = z.array(z.unknown()).parse(rows);
+    for (const row of page) {
+      const journey = fragmentJourney.safeParse(row);
+      if (!journey.success) continue;
+      try {
+        const { choice_ids, personal_stories } = journey.data;
+        for (const dimension of personalJourneyFragments(personal_stories.bundle, choice_ids)) fragments[dimension]++;
+      } catch { /* An invalid saved path does not remove fragments from other stories. */ }
+    }
+    if (page.length < 50) return { fragments };
+    after = z.object({ id: z.uuid() }).parse(page.at(-1)).id;
+  }
 }
 
 export async function updateStoryIntention(userId: string, storyId: string, intention: string) {

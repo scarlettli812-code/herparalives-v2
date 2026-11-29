@@ -1,13 +1,15 @@
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { storyCatalog } from "@/content/stories/catalog";
-import { DIMENSIONS, DIMENSION_INFO } from "@/lib/dimensions";
+import { DIMENSIONS, DIMENSION_INFO, type Dimension } from "@/lib/dimensions";
 import { summarizeLibrary, type JourneyRecord } from "@/lib/local-library";
 import FragmentGem from "./fragment-gem";
 
 export default function MySpace({
   records,
   userLabel,
+  userId,
+  demo = false,
   onLogin,
   onResume,
   onExplore,
@@ -19,6 +21,8 @@ export default function MySpace({
 }: {
   records: JourneyRecord[];
   userLabel?: string;
+  userId?: string;
+  demo?: boolean;
   onLogin: () => void;
   onResume: (record: JourneyRecord) => void;
   onExplore: () => void;
@@ -33,6 +37,25 @@ export default function MySpace({
     records,
     storyCatalog.map((e) => e.story),
   );
+  const [personal, setPersonal] = useState<{ userId?: string; fragments: Record<Dimension, number>; preview: boolean }>();
+  useEffect(() => {
+    if (!userId && !demo) return;
+    const controller = new AbortController();
+    fetch("/api/personal-life?view=fragments", { cache: "no-store", signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok || controller.signal.aborted) return;
+        const data = await response.json() as { fragments?: Record<Dimension, number>; preview?: boolean };
+        const counts = data.fragments;
+        if ((userId || data.preview) && counts && DIMENSIONS.every((dim) => Number.isSafeInteger(counts[dim]) && counts[dim] >= 0) &&
+            !controller.signal.aborted) {
+          setPersonal({ userId, fragments: counts, preview: data.preview === true });
+        }
+      }).catch(() => {});
+    return () => controller.abort();
+  }, [userId, demo]);
+  const personalCounts = personal?.userId === userId ? personal?.fragments : undefined;
+  const personalTotal = DIMENSIONS.reduce((total, dim) => total + (personalCounts?.[dim] ?? 0), 0);
+  const collected = totalFragments + personalTotal;
   return (
     <section className="my-space" aria-label="我的">
       <div className="my-identity">
@@ -73,7 +96,7 @@ export default function MySpace({
       )}
       <div className="my-stats">
         <p>
-          <strong>{totalFragments.toString().padStart(2, "0")}</strong>
+          <strong>{collected.toString().padStart(2, "0")}</strong>
           <span>拾起的人生碎片</span>
         </p>
         <i />
@@ -96,7 +119,7 @@ export default function MySpace({
           aria-controls="fragment-panel"
           onClick={() => setTab("fragments")}
         >
-          人生碎片 <small>{totalFragments}</small>
+          人生碎片 <small>{collected}</small>
         </button>
         <button
           id="atlas-tab"
@@ -114,10 +137,11 @@ export default function MySpace({
             走完一章，便留下一片回响。不是分数，是你陪她走过的痕迹。
           </p>
           <div className="gem-collection">
-            {DIMENSIONS.map((d) => (
-              <article
+            {DIMENSIONS.map((d) => {
+              const count = fragments[d] + (personalCounts?.[d] ?? 0);
+              return <article
                 key={d}
-                className={fragments[d] ? "gem-owned" : "gem-unfound"}
+                className={count ? "gem-owned" : "gem-unfound"}
                 style={
                   {
                     "--gem-color": DIMENSION_INFO[d].color,
@@ -128,11 +152,14 @@ export default function MySpace({
                   <FragmentGem dimension={d} />
                 </div>
                 <h3>{DIMENSION_INFO[d].label}</h3>
-                <span>{fragments[d] ? fragments[d] + " 枚" : "尚未拾起"}</span>
+                <span>{count ? count + " 枚" : "尚未拾起"}</span>
                 <p>{DIMENSION_INFO[d].meaning}</p>
-              </article>
-            ))}
+              </article>;
+            })}
           </div>
+          {personalTotal > 0 && <p className="collection-footnote">
+            其中 {personalTotal} 枚来自个人故事{personal?.preview ? "试玩，仅在此标签页保留" : ""}。个人故事碎片用于收藏，兑换规则沿用故事馆的记录。
+          </p>}
           <p className="collection-footnote">
             集齐五种碎片，便离「我的平行人生」更近一步。
             {userLabel

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { Creation } from "@/lib/personal-creation";
 import type { GenerationSummary } from "@/server/personal-generation-store";
 import CreationWizard from "./creation-wizard";
@@ -9,12 +9,11 @@ import Departure, { jobLabel } from "./departure";
 import { launchRequest } from "./launch-request";
 
 type Overview = { eligible: boolean; remaining: number; jobs: GenerationSummary[]; modelAvailable: boolean };
-export default function LaunchPanel({ onStart, reloadLibrary, onMode, demo = false, hasArchive }: {
-  onStart: (id: string, intention: string, awareness?: string) => Promise<void>;
+export default function LaunchPanel({ onStart, reloadLibrary, demo = false, archive }: {
+  onStart: (id: string) => Promise<void>;
   demo?: boolean;
-  hasArchive: boolean;
+  archive?: ReactNode;
   reloadLibrary: () => Promise<void>;
-  onMode: (focused: boolean) => void;
 }) {
   const [data, setData] = useState<Overview>();
   const [draft, setDraft] = useState<{ id: string; creation?: Creation }>();
@@ -29,7 +28,6 @@ export default function LaunchPanel({ onStart, reloadLibrary, onMode, demo = fal
     finally { setLoading(false); }
   }
   useEffect(() => { void refresh(); }, []);
-  useEffect(() => { onMode(Boolean(draft || job)); }, [draft, job, onMode]);
   function close() { setDraft(undefined); setJob(undefined); void refresh(); void reloadLibrary(); }
   if (job) return <Departure initial={job} onExit={close} onStart={onStart} />;
   if (draft && data) return <CreationWizard key={draft.id} id={draft.id} draft={draft.creation} remaining={data.remaining}
@@ -52,6 +50,7 @@ export default function LaunchPanel({ onStart, reloadLibrary, onMode, demo = fal
         <p className="pl-unlock-note">付费开启，或用五种人生碎片各一枚兑换一次。</p>
       </div>
     </div>
+    {archive}
     {data?.jobs.filter(({ status, id }) => status !== "cancelled" && id !== active?.id).map((item) => <div className="pl-job-row" key={item.id}>
       <strong>{jobLabel(item)}</strong>
       <button className="pl-link" onClick={async () => {

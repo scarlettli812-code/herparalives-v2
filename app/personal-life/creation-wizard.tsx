@@ -123,8 +123,9 @@ export default function CreationWizard({ id, draft, remaining, modelAvailable, d
     const source = composeSituation(issue);
     const direction = JSON.stringify([input.originalQuestion, input.explorationTheme]);
     const portrait = selectedPortrait ?? profile.portrait;
+    const profileContext = { ...notes(input).lifeNotes, dialogue: answers };
     if (demo || !consent || !modelAvailable) {
-      setProfile(demoProfile(source, issue, portrait));
+      setProfile(demoProfile(source, profileContext, portrait));
       setProfileDirection(direction);
       setStale(false);
       if (demo) remember(notes(input));
@@ -135,7 +136,7 @@ export default function CreationWizard({ id, draft, remaining, modelAvailable, d
         action: "profile", consent, category: issue.category, clarification: { ...input, question: "" }, portrait,
         intention: issue.intention, sourceSituation: source, lifeNotes: notes(input).lifeNotes, dialogue: answers,
       });
-      setProfile(groundProfile({ ...value, portrait }, source));
+      setProfile(groundProfile({ ...value, portrait }, source, profileContext));
       setProfileDirection(direction);
       setStale(false);
     });
@@ -275,7 +276,7 @@ export default function CreationWizard({ id, draft, remaining, modelAvailable, d
         </div>}
       </>}
       {step === 2 && <>
-        <p className="pl-create-lead">选一张人物立绘。故事从你写下的处境出发，下面都可以改。</p>
+        <p className="pl-create-lead">选一张人物立绘。下方是从你的处境和回答里整理的设定，都可以改。</p>
         {stale && <p role="status">处境改过了，请再看一眼人物设定。</p>}
         <div className="pl-character">
           <div className="pl-portrait">{selectedPortrait ? <img src={portraits[selectedPortrait]} alt="虚构人物牌面预览" /> : <span aria-hidden="true">✧</span>}</div>
@@ -288,9 +289,6 @@ export default function CreationWizard({ id, draft, remaining, modelAvailable, d
             </div>
           </div>
         </div>
-        <label>你希望在这段故事里看清什么
-          <textarea rows={2} maxLength={240} value={issue.intention} onChange={(event) => setIssue({ ...issue, intention: event.target.value })} />
-        </label>
         <div className="pl-profile-heading">
           <h2>人物设定</h2>
           <button type="button" className="secondary" onClick={() => { void generateProfile(); }}>
@@ -338,8 +336,11 @@ export default function CreationWizard({ id, draft, remaining, modelAvailable, d
           explorationTheme: event.target.value,
           originalQuestion: clarification.originalQuestion || event.target.value,
         })} /></label>
-      <label>你希望看清什么<input maxLength={240} value={issue.intention}
-        onChange={(event) => setIssue({ ...issue, intention: event.target.value })} /></label>
+      <label>这次想把哪个问题带进故事？（选填）
+        <input maxLength={240} value={issue.intention}
+          placeholder="比如：我能不能先试一次，同时保住自己的周末？"
+          onChange={(event) => setIssue({ ...issue, intention: event.target.value })} />
+      </label>
       <div className="pl-actions pl-summary-actions">
         <button type="button" className="secondary" onClick={() => setSummaryOpen(false)}>返回修改</button>
         <button type="button" className="primary" disabled={!clarification.explorationTheme.trim()} onClick={() => {

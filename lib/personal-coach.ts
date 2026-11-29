@@ -145,25 +145,60 @@ export function respondAsCoach(input: {
   return pack("");
 }
 
-export function groundProfile(profile: Profile, source: string): Profile {
-  const text = source.trim();
-  if (!text || reflects(text, profile.situation)) return profile;
-  return { ...profile, situation: clip(text, 240), stage: clip(firstClause(text) || profile.stage, 240) };
+type ProfileContext = {
+  lifeStage?: string;
+  bonds?: string;
+  dialogue?: CoachTurn[];
+};
+
+const missingDetail = "未提及，可以补写。";
+
+function groundedDetails(source: string, context: ProfileContext) {
+  const original = clausesOf(source);
+  const answers = context.dialogue?.flatMap(({ answer }) => clausesOf(answer)) ?? [];
+  const clauses = [...original, ...answers];
+  const constraint = /每月|每周|一个月|第.{1,4}天|还贷|房贷|学费|排班|工时|通勤|照顾|不能|没办法|不够|只剩|有限|需要.{0,7}同意|预算|时间紧|先保住|担心|害怕/;
+  const resource = /积蓄|存款|储蓄|有人愿意|愿意帮|愿意借|支持|手头还有|手里有|可以借|可调用|可以动用|空余|空闲|可用|留出|能帮|有.{0,10}(?:缓冲|预算|时间|经验)/;
+  const people = /邀请|老板|同事|主管|领导|朋友|合伙人|邻居|父母|妈妈|爸爸|伴侣|对象|爱人|前任|妹妹|姐姐|孩子|家人/;
+  function collect(pattern: RegExp, items = clauses) {
+    return clip([...new Set(items.filter((clause) => pattern.test(clause)))].slice(0, 3).join("。"), 240);
+  }
+  return {
+    relations: clip(context.bonds || collect(people), 240),
+    resources: collect(resource, clauses.filter((clause) => !/没有|用完了|不够|不能借|不愿意帮|不支持/.test(clause))),
+    constraints: collect(constraint),
+    fixedFacts: collect(/已经|最近|那天|收到|邀请|提出|刚刚|刚分手|分手了|辞职了|离职了|正在|目前|我在.{1,18}工作/, original),
+  };
 }
 
-export function demoProfile(source: string, notes: { lifeStage?: string; bonds?: string; intention?: string }, portrait: Profile["portrait"]): Profile {
+export function groundProfile(profile: Profile, source: string, context: ProfileContext): Profile {
+  const details = groundedDetails(source, context);
+  const supportingText = [source, ...(context.dialogue?.map(({ answer }) => answer) ?? [])].join("。");
+  const fields = Object.entries(details).map(([key, grounded]) => {
+    const suggested = profile[key as keyof typeof details];
+    return [key, grounded || (suggested && reflects(supportingText, suggested) ? suggested : missingDetail)];
+  });
+  return {
+    ...profile,
+    situation: reflects(source, profile.situation) ? profile.situation : clip(source, 240) || profile.situation,
+    ...Object.fromEntries(fields),
+  };
+}
+
+export function demoProfile(source: string, context: ProfileContext, portrait: Profile["portrait"]): Profile {
   const text = source.trim() || "她正站在自己的生活里。";
+  const details = groundedDetails(text, context);
   return {
     name: "她",
     portrait,
-    age: "与写下这段话的人相仿",
-    occupation: "生活中的她",
-    stage: clip(notes.lifeStage || firstClause(text), 240),
+    age: "由你设定",
+    occupation: clip(text.match(/我在([^，。；]{1,16})工作/u)?.[1] ?? "由你设定", 240),
+    stage: clip(context.lifeStage || firstClause(text), 240),
     situation: clip(text, 240),
-    relations: clip(notes.bonds || "她在意的人还在旁边", 240),
-    resources: "她还愿意把这件事说出来",
-    constraints: clip(notes.bonds || "这件事还没有一个轻松的答案", 240),
-    fixedFacts: clip(notes.intention ? `她想看清：${notes.intention}` : "故事从她写下的处境出发，不另换一个主题。", 240),
+    relations: details.relations || missingDetail,
+    resources: details.resources || missingDetail,
+    constraints: details.constraints || missingDetail,
+    fixedFacts: details.fixedFacts || missingDetail,
   };
 }
 

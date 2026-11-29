@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { DIMENSIONS, emptyDimensionState } from "./dimensions.ts";
-import { firstFork, findFork, linearNext, chooseEnding } from "./journey.ts";
+import { firstFork, findFork, linearNext, chooseEnding, earnedFragments } from "./journey.ts";
 import { PORTRAITS } from "./personal-creation.ts";
 import { personalStoryContentSchema } from "./story-schema.ts";
 
@@ -98,6 +98,11 @@ export function buildReflectionFacts(bundle: PersonalStory, ids: string[]) {
   return { steps, evidence, points, ending, next: node as ReturnType<typeof firstFork> };
 }
 export type ReflectionFacts = ReturnType<typeof buildReflectionFacts>;
+
+export function personalJourneyFragments(bundle: PersonalStory, choiceIds: string[]) {
+  const { steps } = buildReflectionFacts(bundle, choiceIds);
+  return earnedFragments(bundle.story, steps.map(({ option }) => option));
+}
 
 export function validateReflection(value: unknown, facts: ReflectionFacts) {
   const result = reflectionSchema.safeParse(value);

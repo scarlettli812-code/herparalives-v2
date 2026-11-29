@@ -17,7 +17,7 @@ export function jobLabel(job: GenerationSummary) {
 export default function Departure({ initial, onExit, onStart }: {
   initial: GenerationSummary;
   onExit: () => void;
-  onStart: (id: string, intention: string, awareness?: string) => Promise<void>;
+  onStart: (id: string) => Promise<void>;
 }) {
   const [job, setJob] = useState(initial);
   const [round, setRound] = useState(0);
@@ -25,8 +25,6 @@ export default function Departure({ initial, onExit, onStart }: {
   const [history, setHistory] = useState<Card[]>([]);
   const [openId, setOpenId] = useState<string>();
   const [leaving, setLeaving] = useState(false);
-  const [note, setNote] = useState("");
-  const [keepNote, setKeepNote] = useState(false);
   const [error, setError] = useState("");
   const [paused, setPaused] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -75,7 +73,7 @@ export default function Departure({ initial, onExit, onStart }: {
   const opened = cards.find((card) => card.id === openId);
   function enterStory() {
     if (!job.story_id) return;
-    const go = () => action(() => onStart(job.story_id!, "", keepNote ? note : undefined));
+    const go = () => action(() => onStart(job.story_id!));
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) { void go(); return; }
     sessionStorage.setItem("herpara-enter-story", "1");
     setLeaving(true);
@@ -94,10 +92,13 @@ export default function Departure({ initial, onExit, onStart }: {
             onClick={() => { setOpenId(card.id); setHistory((previous) => previous.some((item) => item.id === card.id) ? previous : [...previous, card]); }}>
             <span className="pl-back-pattern" aria-hidden="true" />
             <span className="pl-back-seal" aria-hidden="true">✧</span>
+            <span className="pl-back-caption" aria-hidden="true">翻开一张牌</span>
           </button>
           <div className="pl-flip-face pl-flip-front" aria-hidden={openId !== card.id} inert={openId === card.id ? undefined : true}>
             <p aria-hidden="true" className="pl-card-symbol">{card.symbol}</p>
             <h3>{card.name}</h3>
+            <span className="pl-card-meaning">{card.meaning}</span>
+            <p className="pl-card-message">{card.reading}</p>
             <blockquote>{card.prompt}</blockquote>
             <button type="button" className="secondary" onClick={() => nextRound(Math.min(round + 1, ROUNDS.length))}>
               {round < ROUNDS.length - 1 ? "下一张" : "收起"}
@@ -124,18 +125,9 @@ export default function Departure({ initial, onExit, onStart }: {
         const updated = await launchRequest<{ job: GenerationSummary }>({ action: "retry", id: job.id });
         setJob(updated.job); setPaused(false);
       })}>从上一个已保存阶段重试</button>}
-      <details className="pl-ritual-options">
-      <summary>出发前的小记</summary>
-      <details><summary>停一下，写下此刻的觉察</summary>
-        <p>感受一次呼吸，留意现在浮现了什么。</p>
-        <label>写给自己<textarea value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} /></label>
-        <label className="pl-consent"><input type="checkbox" checked={keepNote} onChange={(e) => setKeepNote(e.target.checked)} />
-          进入故事时，写进只属于你的觉察。若以后要写进回望，会再问你一次。
-        </label>
-      </details>
-      {history.length > 0 && <details><summary>已抽到的牌</summary><ul>{history.map((card) =>
-        <li key={card.id}>{card.symbol} {card.name} · {card.prompt}</li>)}</ul></details>}
-      </details>
+      {history.length > 0 && <details className="pl-ritual-options"><summary>回看已抽到的牌</summary>
+        <ul>{history.map((card) => <li key={card.id}>{card.name} · {card.prompt}</li>)}</ul>
+      </details>}
       <div className="pl-actions">
         <button className="pl-link" onClick={onExit}>返回我的人生</button>
         {job.status !== "ready" && <button className="pl-link" onClick={() => {

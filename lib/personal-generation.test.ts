@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { simulatedGeneration } from "../scripts/fixtures/personal-generation-cases.ts";
-import { buildReflectionFacts, personalStorySchema } from "./personal-reflection.ts";
+import { buildReflectionFacts, personalJourneyFragments, personalStorySchema } from "./personal-reflection.ts";
 import { assemblePersonalStory, blueprintSchema, chapterOutputSchema, validChapter } from "./personal-generation.ts";
 import { confirmedCreation, needsSafetySupport, redact } from "./personal-creation.ts";
 import { storySchema } from "./story-schema.ts";
@@ -86,4 +86,20 @@ test("generation saves confirmed fictional details and keeps the audited opening
   const bundle = assemblePersonalStory("approved-opening", confirmed, blueprint, chapters);
   assert.equal(bundle.story.card.tagline, blueprint.title);
   assert.deepEqual(bundle.story.chapters[0].forks[0].scenes, chapters[0].forks[0].scenes);
+});
+
+
+test("personal fragments follow completed chapters and can be recalculated from a saved path", () => {
+  const { creation, blueprint, chapters } = simulatedGeneration(0);
+  const bundle = assemblePersonalStory("fragment-fixture", creation, blueprint, chapters);
+  const choices: string[] = [];
+  for (let index = 0; index < 6; index++) {
+    const { next } = buildReflectionFacts(bundle, choices);
+    assert.ok(next);
+    choices.push(next.fork.options[0].id);
+  }
+  assert.deepEqual(personalJourneyFragments(bundle, choices.slice(0, 2)), []);
+  assert.deepEqual(personalJourneyFragments(bundle, choices.slice(0, 3)), ["freedom"]);
+  assert.deepEqual(personalJourneyFragments(bundle, choices), ["freedom", "freedom"]);
+  assert.deepEqual(personalJourneyFragments(bundle, [...choices]), ["freedom", "freedom"]);
 });

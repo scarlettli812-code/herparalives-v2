@@ -10,7 +10,7 @@ import { currentSession } from "@/server/auth";
 import { llmConfigured } from "@/server/llm";
 import { PERSONAL_COACH_PROMPT } from "@/server/personal-coach-prompt";
 import {
-  claimReflection, createPrivateJourney, finishReflection, loadPrivateJourney, privateLibrary,
+  claimReflection, createPrivateJourney, finishReflection, loadPrivateJourney, privateFragments, privateLibrary,
   reflectionStoreConfigured, updatePrivateJourney, updateStoryIntention,
 } from "@/server/personal-reflection-store";
 
@@ -39,7 +39,9 @@ export async function GET(request: Request) {
     const session = await currentSession();
     if (!session) return unauthorized();
     if (!reflectionStoreConfigured()) return unavailable();
-    const id = new URL(request.url).searchParams.get("id");
+    const params = new URL(request.url).searchParams;
+    if (params.get("view") === "fragments") return response(await privateFragments(session.userId));
+    const id = params.get("id");
     if (!id) return response(await privateLibrary(session.userId));
     const parsedId = z.uuid().safeParse(id);
     if (!parsedId.success) return notFound();

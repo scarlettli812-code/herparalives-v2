@@ -77,30 +77,30 @@ export default function PersonalReflection({ bundle, facts, report, status, init
   }
 
   return (
-    <article className="pl-scroll">
-      <div className="pl-reflection-layout">
-        <nav className="pl-reflection-nav" aria-label="回望章节">
-          <a href="#life-insight">回望这段路</a>
-          <a href="#life-trajectory">五维轨迹</a>
-          {report && <a href="#life-choices">岔路之后</a>}
-          <a href="#life-notes">写给自己</a>
-        </nav>
-        <div className="pl-reflection-body">
-      <section className="pl-section" id="life-insight">
-        <header className="pl-reflection-intro">
-          <PersonalPortrait bundle={bundle} />
-          <div>
-            <p className="eyebrow">综合回望</p>
-            <h2>{report?.reflectionTitle ?? "你为她写下的人生"}</h2>
-            <p className="pl-muted">{story.card.name} · {story.card.tagline}</p>
-            <details className="pl-context"><summary>回看最初的探索主题</summary>
-              <dl className="pl-brief">
-                <dt>最初的问题</dt><dd>{bundle.originalQuestion}</dd>
-                <dt>探索主题</dt><dd>{bundle.explorationTheme}</dd>
-              </dl>
-            </details>
-          </div>
-        </header>
+    <article className="reader pl-scroll pl-reflection">
+      <header className="pl-reflection-intro" id="life-insight">
+        <div>
+          <p className="eyebrow">综合回望</p>
+          <h1>{report?.reflectionTitle ?? "你为她写下的人生"}</h1>
+          <p className="pl-reflection-byline">{story.card.name} · {story.card.tagline}</p>
+          <details className="pl-context"><summary>回看最初的探索主题</summary>
+            <dl className="pl-brief">
+              <dt>最初的问题</dt><dd>{bundle.originalQuestion}</dd>
+              <dt>探索主题</dt><dd>{bundle.explorationTheme}</dd>
+            </dl>
+          </details>
+        </div>
+        <PersonalPortrait bundle={bundle} />
+      </header>
+      <nav className="pl-reflection-nav" aria-label="回望章节">
+        <a href="#life-narrative">走过的路</a>
+        <a href="#life-trajectory">五维轨迹</a>
+        {report && <a href="#life-choices">岔路之后</a>}
+        <a href="#life-notes">写给自己</a>
+      </nav>
+      <div className="pl-reflection-body">
+      <section className="pl-section pl-narrative" id="life-narrative">
+        <h2>这段人生怎样一路走来</h2>
         <p className="pl-reflection-opening">{report?.narrativeSummary ?? story.situation.wants}</p>
         {report && <ol className="pl-timeline">{report.turningPoints.map(({ choiceId, meaning }) => {
           const step = facts.steps.find(({ option }) => option.id === choiceId)!;
@@ -212,7 +212,6 @@ export default function PersonalReflection({ bundle, facts, report, status, init
           </details>)}
         </details>
       </section>
-        </div>
       </div>
     </article>
   );

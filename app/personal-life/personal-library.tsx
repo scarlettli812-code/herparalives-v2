@@ -7,7 +7,7 @@ import { StoryChapterReview, StoryEnding, StoryOpening } from "../story-stages";
 import VortexScene from "../vortex-scene";
 import { useEffect, useState } from "react";
 import {
-  buildReflectionFacts, REFLECTION_VERSION, validateReflection, type PersonalStory, type ReflectionNote,
+  buildReflectionFacts, personalJourneyFragments, REFLECTION_VERSION, validateReflection, type PersonalStory, type ReflectionNote,
 } from "@/lib/personal-reflection";
 import type { PrivateJourney } from "@/server/personal-reflection-store";
 import LaunchPanel from "./launch-panel";
@@ -46,7 +46,6 @@ export default function PersonalLibrary({ demo = false }: { demo?: boolean }) {
   const [loaded, setLoaded] = useState<Loaded>();
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
-  const [launchFocused, setLaunchFocused] = useState(false);
   const [shelf, setShelf] = useState(false);
   const [arriving, setArriving] = useState(false);
   const [intentDraft, setIntentDraft] = useState("");
@@ -85,7 +84,7 @@ export default function PersonalLibrary({ demo = false }: { demo?: boolean }) {
       setLoaded(present(data));
       setIntentDraft(present(data).bundle.intention);
       const hash = location.hash;
-      setShowReflection(hash === "#reflection" || hash === "#life-insight");
+      setShowReflection(/^#(?:reflection|life-(?:insight|narrative|trajectory|choices|notes))$/.test(hash));
     }).catch((cause: Error) => { if (!cancelled) setError(cause.message); });
     return () => { cancelled = true; };
   }, [requestedId]);
@@ -125,7 +124,6 @@ export default function PersonalLibrary({ demo = false }: { demo?: boolean }) {
     setLoaded(next);
     setIntentDraft(next.bundle.intention);
     setEditingIntent(false);
-    setLaunchFocused(false);
     setShelf(false);
     setShowReflection(reflection);
     setArriving(sessionStorage.getItem("herpara-enter-story") === "1");
@@ -196,6 +194,7 @@ export default function PersonalLibrary({ demo = false }: { demo?: boolean }) {
     loaded.journey.last_reviewed < loaded.journey.revision &&
     facts.points.at(-1)?.id === lastStep.chapterId && activeChapter?.id !== lastStep.chapterId);
   const reviewed = story?.chapters.find(({ id }) => id === lastStep?.chapterId);
+  const earned = reviewDue && loaded ? personalJourneyFragments(loaded.bundle, loaded.journey.choice_ids).at(-1) : undefined;
   const feedbackFork = feedbackDue && story ? findFork(story, lastStep.nodeId) : undefined;
   const readerPosition = feedbackFork || facts?.next;
   const visibleSteps = feedbackFork ? facts?.steps.slice(0, -1) : facts?.steps;
@@ -246,10 +245,10 @@ export default function PersonalLibrary({ demo = false }: { demo?: boolean }) {
         </div>
       )}
       {!loaded && <div className={"pl-shell" + (motion ? " pl-motion" : "")}>
-      {!shelf && <LaunchPanel demo={demo} hasArchive={Boolean(listing?.stories.length)} onStart={begin} onMode={setLaunchFocused}
+      {!shelf && <LaunchPanel demo={demo} onStart={begin}
+        archive={listing && <ResumeCard listing={listing} pending={pending}
+          onOpen={(id, reflection) => perform(() => open(id, reflection))} onShelf={openShelf} />}
         reloadLibrary={async () => { try { setListing(await request<Listing>()); } catch { /* The entry handles unavailability. */ } }} />}
-      {!shelf && !launchFocused && listing && <ResumeCard listing={listing} pending={pending}
-        onOpen={(id, reflection) => perform(() => open(id, reflection))} onShelf={openShelf} />}
       {shelf && listing && <StoryShelf listing={listing} pending={pending}
         onOpen={(id, reflection) => perform(() => open(id, reflection))}
         onReplay={(id) => start(id)}
@@ -268,7 +267,7 @@ export default function PersonalLibrary({ demo = false }: { demo?: boolean }) {
             onStart={() => perform(async () => { await saveReading({ action: "enter", consent: false }); })}>
             <div className="personal-intent">
               {editingIntent ? <>
-                <label>你希望在这段故事里看清什么
+                <label>这次想带进故事的问题
                   <textarea rows={2} maxLength={240} value={intentDraft} onChange={(event) => setIntentDraft(event.target.value)} />
                 </label>
                 <button type="button" className="secondary" disabled={pending || !intentDraft.trim()} onClick={() => perform(async () => {
@@ -281,10 +280,10 @@ export default function PersonalLibrary({ demo = false }: { demo?: boolean }) {
                     setLoaded((current) => current && { ...current, bundle: saved.bundle });
                   }
                   setEditingIntent(false);
-                })}>保存这句心意</button>
+                })}>保存问题</button>
               </> : <>
                 <p className="prose">{loaded.bundle.intention}</p>
-                <button type="button" className="pl-link" onClick={() => { setIntentDraft(loaded.bundle.intention); setEditingIntent(true); }}>改一句心意</button>
+                <button type="button" className="pl-link" onClick={() => { setIntentDraft(loaded.bundle.intention); setEditingIntent(true); }}>修改这个问题</button>
               </>}
             </div>
           </StoryOpening>}
@@ -334,7 +333,7 @@ export default function PersonalLibrary({ demo = false }: { demo?: boolean }) {
                   return before === after ? [] : [DIMENSION_INFO[dim].label + (after > before ? "上升" : "回落")];
                 }).join("、") || "暂时持平"}
               </p>
-              <p className="muted small">只标出这一章有起落的维度。</p>
+              {earned && <p className="muted small">拾起一枚「{DIMENSION_INFO[earned].label}」碎片，已记入「我的」。</p>}
             </StoryChapterReview>
           )}
           {screen === "ending" && facts.ending && (reflecting ? (

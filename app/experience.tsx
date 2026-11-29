@@ -24,7 +24,7 @@ import {
 import { resolveGameScreen, type GameScreen } from "@/lib/game-navigation";
 
 type View = GameScreen;
-export default function Experience() {
+export default function Experience({ demo = false }: { demo?: boolean }) {
   const router = useRouter();
   const [view, setView] = useState<View>("home");
   const [choices, setChoices] = useState<StoryOption[]>([]);
@@ -394,6 +394,8 @@ export default function Experience() {
         <MySpace
           records={library}
           userLabel={auth.userLabel}
+          userId={auth.userId}
+          demo={demo}
           syncStatus={syncStatus}
           onSync={
             auth.userId
