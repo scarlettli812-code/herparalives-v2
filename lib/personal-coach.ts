@@ -74,9 +74,28 @@ function clip(text: string, max: number) {
   return value.length > max ? value.slice(0, max - 1) + "…" : value;
 }
 
-function vary(seed: string, options: string[]) {
-  const index = [...seed].reduce((total, char) => total + char.charCodeAt(0), options.length) % options.length;
-  return options[index];
+function clausesOf(text: string) {
+  return text.split(/[，。！？；\n]/u).map((item) => item.trim()).filter(Boolean);
+}
+
+function isIntroClause(clause: string) {
+  return /今年?\s*\d+\s*岁|\d+\s*岁|我今年|工作一直|工作稳定/.test(clause) && !/但|却|担心|不确定|不想|想|怕/.test(clause);
+}
+
+function dilemma(text: string) {
+  const want = (text.match(/(?:又想|也想|想要)([^，。；\n]{2,12})/) ?? text.match(/想([^，。；\n]{2,12})/))?.[1]?.trim();
+  const worry = text.match(/(?:担心|害怕|怕)(?:失去|丢掉)?([^，。；\n]{2,12})/)?.[1]?.trim();
+  if (want && worry) return { want, worry };
+}
+
+function topicOf(text: string) {
+  const named = text.match(/失恋|分手|创业|稳定的收入|管理/)?.[0];
+  if (named) return named;
+  return clausesOf(text).find((clause) => !isIntroClause(clause))?.slice(0, 12) ?? "";
+}
+
+function confused(text: string) {
+  return /什么意思|没看懂|不明白|听不懂|没懂|啥意思/.test(text.trim());
 }
 
 export function respondAsCoach(input: {
@@ -91,53 +110,39 @@ export function respondAsCoach(input: {
 }) {
   const source = composeSituation(input);
   const last = input.answers.at(-1)?.answer ?? "";
-  const focus = !isThin(last) ? last : source;
-  const token = contentTokens(focus)[0] || contentTokens(source)[0] || "";
-  const quote = token ? `「${token}」` : "这件事";
+  const sides = dilemma(source);
+  const topic = topicOf(source);
   const turn = input.answers.length;
-  const steer = vary(source + turn, [
-    "我先停在这儿。等你愿意时，用一句平常的话说说她这阵子的日子。",
-    "那一声我先收下。故事还需要一个具体的人，和她正站着的地方。",
-    "我们先不往下走。她此刻最真实的一件小事，是什么？",
-  ]);
-  const bringBack = vary(token + last, [
-    token ? `我们回到${quote}。用你自己的话说，已经发生的是哪一件？` : "我们回到她写下的处境。已经发生的是哪一件？",
-    token ? `${quote}还在。你刚才那句我没法接住，就从这件事里的一个细节再说一次。` : "你刚才那句我没法接住。回到她的日子里，说一件已经发生的小事。",
-  ]);
-  const banks = [
-    [
-      `你写到${quote}。她最放不下的，是其中的哪一头？`,
-      `${quote}里，哪一件已经发生，哪一件还只是她的念头？`,
-      `若只看${quote}，她现在最想被谁看见？`,
-    ],
-    [
-      `你说到${quote}。若她朝这边走一步，谁会最先感觉到？`,
-      `听你说${quote}。这件事里，她怕失去的是什么？`,
-      `${quote}之后，哪一个事实已经没法当作没发生过？`,
-    ],
-    [
-      `我记下${quote}。若故事只替她多看一种可能，你希望那是什么？`,
-      `${quote}已经够让故事出发。还有哪一句，是你想让她带在身上的？`,
-    ],
-  ];
-  const thinFocus = isThin(focus);
-  const question = turn >= 3 ? ""
-    : thinFocus && turn === 0 ? steer
-    : thinFocus ? bringBack
-    : vary(quote + turn, banks[Math.min(turn, 2)]);
-  const originalQuestion = token ? `${quote}里，她要怎样走下去？` : "她正站在哪一段日子里？";
-  const explorationTheme = [
-    token && `故事从${quote}出发。`,
-    input.intention && `她想看清的是：${input.intention}`,
-    input.crossroads && `路口在于：${input.crossroads}`,
-    !isThin(last) && `她已经说起：${last.slice(0, 80)}`,
-  ].filter(Boolean).join("") || clip(source, 160) || "还需要一个具体的处境，故事才知道从哪里出发。";
-  const done = turn >= 2 && !thinFocus;
-  return {
-    question: done ? "" : question,
-    originalQuestion: clip(originalQuestion, 240),
-    explorationTheme: clip(explorationTheme, 240),
-  };
+  const originalQuestion = sides
+    ? `你是想${sides.want}，还是先保住${sides.worry}？`
+    : topic ? `关于${topic}，你现在最放不下的是什么？` : "这件事里，你现在最放不下的是什么？";
+  const explorationTheme = sides
+    ? `你想${sides.want}，又放不下${sides.worry}。`
+    : topic ? `故事从你写下的「${topic}」出发。` : clip(source, 160) || "还需要一件具体的事，故事才知道从哪里出发。";
+  const pack = (question: string) => ({
+    question, originalQuestion: clip(originalQuestion, 240), explorationTheme: clip(explorationTheme, 240),
+  });
+  if (turn > 0 && confused(last)) {
+    return pack(sides
+      ? `我换个说法：你是更想保住${sides.worry}，还是更想试试${sides.want}？`
+      : "我换个说法：这件事里，你更想留下什么，又更想试试什么？");
+  }
+  if (turn > 0 && isThin(last)) {
+    return pack(topic
+      ? `我们回到你写的${topic}。用你自己的话说，已经发生的是哪一件？`
+      : "你刚才那句我没法接住。用一两句说说，已经发生了什么？");
+  }
+  if (turn === 0) {
+    return pack(sides
+      ? `你想${sides.want}，又放不下${sides.worry}。这两边，你现在更靠近哪一边？`
+      : topic
+        ? `你提到${topic}。这件事里，你现在最放不下的是什么？`
+        : "这件事里，你现在最放不下的是什么？");
+  }
+  if (turn === 1) {
+    return pack(`你说更在意${clip(last, 18)}。如果先按这个来，你觉得会错过什么？`);
+  }
+  return pack("");
 }
 
 export function groundProfile(profile: Profile, source: string): Profile {

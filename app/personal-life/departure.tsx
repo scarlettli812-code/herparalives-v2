@@ -98,10 +98,9 @@ export default function Departure({ initial, onExit, onStart }: {
           <div className="pl-flip-face pl-flip-front" aria-hidden={openId !== card.id} inert={openId === card.id ? undefined : true}>
             <p aria-hidden="true" className="pl-card-symbol">{card.symbol}</p>
             <h3>{card.name}</h3>
-            <p>{card.meaning}</p>
             <blockquote>{card.prompt}</blockquote>
             <button type="button" className="secondary" onClick={() => nextRound(Math.min(round + 1, ROUNDS.length))}>
-              {round < ROUNDS.length - 1 ? "带着这句话，抽下一张" : "收起牌卡"}
+              {round < ROUNDS.length - 1 ? "下一张" : "收起"}
             </button>
           </div>
         </div>)}</div>}

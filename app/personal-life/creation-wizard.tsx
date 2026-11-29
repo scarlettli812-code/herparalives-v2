@@ -27,11 +27,9 @@ const moodNotes: Record<keyof typeof PRESETS, string> = {
 const fields = { name: "虚构姓名", age: "年龄或年龄阶段", occupation: "职业", stage: "人生阶段", situation: "故事起点",
   relations: "主要人物关系", resources: "已有的资源", constraints: "现实约束", fixedFacts: "固定事实" } as const;
 const writingCues = [
-  "你正处在怎样的日子里？",
-  "眼前的路口是什么？",
-  "谁在旁边，什么限制着你？",
-  "你渴望什么，或害怕什么？",
-  "有没有一条还没走的路？",
+  "你现在过着怎样的日子？",
+  "有什么放不下，或正在两件事之间？",
+  "你希望看清什么？",
 ];
 const defaultIssue: Issue = {
   category: "其他", situation: "", question: "", lifeStage: "", crossroads: "", bonds: "",
@@ -109,7 +107,9 @@ export default function CreationWizard({ id, draft, remaining, modelAvailable, d
       try {
         const response = await launchRequest<{ value: CoachClarification }>({ action: "coach", consent, issue, answers: nextAnswers });
         const source = [composeSituation(issue), ...nextAnswers.map((turn) => turn.answer)].join("\n");
-        const echoed = Boolean(response.value.question) && !isStockQuestion(response.value.question) && reflects(source, response.value.question);
+        const modelQuestion = response.value.question;
+        const echoed = Boolean(modelQuestion) && !isStockQuestion(modelQuestion)
+          && !/她|岁|没法当作没发生过/.test(modelQuestion) && reflects(source, modelQuestion);
         value = {
           question: echoed ? response.value.question : local.question,
           originalQuestion: reflects(composeSituation(issue), response.value.originalQuestion) ? response.value.originalQuestion : local.originalQuestion,
@@ -215,8 +215,8 @@ export default function CreationWizard({ id, draft, remaining, modelAvailable, d
   }
 
   const privacy = demo
-    ? "你写下的内容只留在这一次编写里，不会公开。故事和提示都是想象，不是专业建议。"
-    : "这些话会先去掉常见的联系方式，只用来编写这段故事。故事和提示都是想象，不是专业建议。";
+    ? "这些话只留在这里，用来写你的故事。"
+    : "这些话只留在这里，用来写你的故事。能认出你的联系方式会先拿掉。";
 
   return <section className="reader pl-create" aria-labelledby="creation-title">
     <ol className="pl-stepper" aria-label="创建进度">
@@ -255,7 +255,7 @@ export default function CreationWizard({ id, draft, remaining, modelAvailable, d
             <p className="pl-chat-coach">{turn.question}</p><p className="pl-chat-you">{turn.answer}</p>
           </div>)}
           {clarification.question && <p className="pl-chat-coach">{clarification.question}</p>}
-          {!clarification.question && clarification.explorationTheme && <p className="pl-chat-coach">我按你的话收了一个方向。你可以改成自己的说法。</p>}
+          {!clarification.question && clarification.explorationTheme && <p className="pl-chat-coach">可以了。你看一下收下来的方向，改成你自己的话也行。</p>}
         </div>
         {!demo && !consent && <label className="pl-consent"><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} />
           我愿意用这些话来写这段故事。
@@ -328,21 +328,28 @@ export default function CreationWizard({ id, draft, remaining, modelAvailable, d
     </fieldset>
     {busy && <p role="status">请稍候…</p>}{saved && <p role="status">草稿已收好。</p>}
     {error && <p className="pl-error" role="alert">{error}</p>}
-    {summaryOpen && <CreationDialog title="就从这里开始？" onClose={() => setSummaryOpen(false)}>
-      <label>你想带进故事的问题<input maxLength={240} value={clarification.originalQuestion}
-        onChange={(event) => setClarification({ ...clarification, originalQuestion: event.target.value })} /></label>
-      <label>这段故事想靠近什么<textarea rows={3} maxLength={240} value={clarification.explorationTheme}
-        onChange={(event) => setClarification({ ...clarification, explorationTheme: event.target.value })} /></label>
-      <label>你希望在这段故事里看清什么<textarea rows={2} maxLength={240} value={issue.intention}
+    {summaryOpen && <CreationDialog title="这段故事，先写成这样" onClose={() => setSummaryOpen(false)}>
+      <p className="pl-quiet-note pl-direction-note">这是目前收下来的方向。你可以直接改。</p>
+      <label>方向<textarea rows={4} maxLength={240} value={clarification.explorationTheme}
+        onChange={(event) => setClarification({
+          ...clarification,
+          explorationTheme: event.target.value,
+          originalQuestion: clarification.originalQuestion || event.target.value,
+        })} /></label>
+      <label>你希望看清什么<input maxLength={240} value={issue.intention}
         onChange={(event) => setIssue({ ...issue, intention: event.target.value })} /></label>
-      <div className="pl-actions"><button type="button" className="pl-link" onClick={() => setSummaryOpen(false)}>返回对话</button>
-        <button type="button" className="primary" disabled={!clarification.originalQuestion.trim() || !clarification.explorationTheme.trim()} onClick={() => {
-          const direction = JSON.stringify([clarification.originalQuestion, clarification.explorationTheme]);
-          const packet = notes();
+      <div className="pl-actions pl-summary-actions">
+        <button type="button" className="secondary" onClick={() => setSummaryOpen(false)}>返回修改</button>
+        <button type="button" className="primary" disabled={!clarification.explorationTheme.trim()} onClick={() => {
+          const theme = clarification.explorationTheme.trim();
+          const nextClarification = { ...clarification, originalQuestion: clarification.originalQuestion.trim() || theme, explorationTheme: theme };
+          setClarification(nextClarification);
+          const direction = JSON.stringify([nextClarification.originalQuestion, theme]);
           setSummaryOpen(false); setStep(2); window.scrollTo(0, 0);
-          remember(packet);
-          if (direction !== profileDirection) void generateProfile();
-        }}>就从这里开始</button></div>
+          remember({ ...notes(nextClarification), originalQuestion: nextClarification.originalQuestion, explorationTheme: theme });
+          if (direction !== profileDirection) void generateProfile(nextClarification);
+        }}>开始写这个故事</button>
+      </div>
     </CreationDialog>}
     {unlockOpen && <CreationDialog title="开启一段属于你的故事" onClose={() => setUnlockOpen(false)}>
       <p>付费开启，或用五种人生碎片各一枚兑换一次。</p>

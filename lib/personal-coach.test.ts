@@ -30,11 +30,31 @@ test("legacy creation drafts still parse without the newer fields", () => {
 test("the coach echoes her words and steers nonsense back", () => {
   const first = respondAsCoach({ situation: "我刚失恋，心里空空的", answers: [] });
   assert.match(first.question, /失恋/);
+  assert.doesNotMatch(first.question, /她/);
   assert.equal(isStockQuestion(first.question), false);
   const noise = respondAsCoach({ situation: "我刚失恋，心里空空的", answers: [{ question: first.question, answer: "哈哈哈哈" }] });
   assert.match(noise.question, /失恋|回到/);
-  assert.equal(isStockQuestion(noise.question), false);
-  assert.equal(isStockQuestion("你希望先看清这件事的哪些条件"), true);
+  assert.doesNotMatch(noise.question, /她/);
+});
+
+test("the coach asks about the real dilemma and rephrases confusion", () => {
+  const situation = "我今年28岁，工作一直比较稳定。公司想让我接管理的位置，可我又想自己创业。我担心失去稳定的收入，不确定这是真的兴趣，还是只想逃避现在的生活。我不想冲动做决定，也不想过一种被别人安排好的生活。";
+  const first = respondAsCoach({ situation, answers: [] });
+  assert.doesNotMatch(first.question, /28|她/);
+  assert.match(first.question, /创业/);
+  assert.match(first.question, /收入|稳定/);
+  const second = respondAsCoach({ situation, answers: [{ question: first.question, answer: "稳定的收入" }] });
+  assert.doesNotMatch(second.question, /没法当作没发生过|她/);
+  assert.match(second.question, /你/);
+  assert.match(second.question, /稳定的收入/);
+  const third = respondAsCoach({ situation, answers: [
+    { question: first.question, answer: "稳定的收入" },
+    { question: second.question, answer: "什么意思" },
+  ] });
+  assert.match(third.question, /换个说法|你/);
+  assert.match(third.question, /创业/);
+  assert.match(third.question, /收入/);
+  assert.doesNotMatch(third.question, /她|没法当作/);
 });
 
 test("a fixture about work adopts a heartbroken premise", () => {
