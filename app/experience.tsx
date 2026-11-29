@@ -6,7 +6,7 @@ import { storyCatalog } from "@/content/stories/catalog";
 import GameMenu from "./game-menu";
 import StoryHall from "./story-hall";
 import { ChoiceFeedback, ReadingChoices, ReadingPassage, StoryReader } from "./story-reading";
-import { StoryChapterReview, StoryEnding, StoryOpening } from "./story-stages";
+import { StoryChapterIntro, StoryChapterReview, StoryEnding, StoryOpening } from "./story-stages";
 import VortexScene from "./vortex-scene";
 import MySpace from "./my-space";
 import LoginOverlay from "./login-overlay";
@@ -14,7 +14,6 @@ import type { AuthStatus } from "@/lib/auth-contract";
 import type { JourneyRecord } from "@/lib/local-library";
 import { restoreJourney } from "@/lib/local-library";
 import { useJourneyLibrary } from "@/lib/use-journey-library";
-import { DIMENSION_INFO as info } from "@/lib/dimensions";
 import type { Story, StoryOption } from "@/lib/story-schema";
 import {
   chooseEnding,
@@ -43,9 +42,6 @@ export default function Experience({ demo = false }: { demo?: boolean }) {
   } = useJourneyLibrary(auth.userId);
   const [login, setLogin] = useState<"draw" | "account" | null>(null);
   const [motionPaused, setMotionPaused] = useState(false);
-  const [chapterIntro, setChapterIntro] = useState<{ index: number; title: string } | null>(null);
-  const lastChapterRef = useRef<number | null>(null);
-  const fragmentRef = useRef<HTMLDivElement>(null);
   const pendingDraw = useRef<(() => void) | null>(null);
   const guestDrawAllowed = useRef(false);
   const runId = useRef<string | null>(null);
@@ -105,41 +101,6 @@ export default function Experience({ demo = false }: { demo?: boolean }) {
   const fragments = earnedFragments(story, choices);
   const lastFragment = fragments.at(-1);
   const recapIndex = path.completedChapterIndex ?? readerChapterIndex;
-  useEffect(() => {
-    if (view !== "chapter") return;
-    const card = fragmentRef.current;
-    const reducedMotion = motionPaused || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (card) card.classList.toggle("is-inview", reducedMotion);
-    const observer = !reducedMotion && card && typeof IntersectionObserver !== "undefined"
-      ? new IntersectionObserver((entries) => {
-        if (!entries.some((entry) => entry.isIntersecting)) return;
-        card.classList.add("is-inview");
-        observer?.disconnect();
-      }, { threshold: 0.35 })
-      : null;
-    if (card && observer) observer.observe(card);
-    else card?.classList.add("is-inview");
-    const timer = window.setTimeout(() => {
-      const target = card ?? document.querySelector(".chapter-recap .radar");
-      target?.scrollIntoView({ block: "center", behavior: reducedMotion ? "instant" : "smooth" });
-    }, 120);
-    return () => {
-      window.clearTimeout(timer);
-      observer?.disconnect();
-    };
-  }, [view, recapIndex, motionPaused]);
-
-  useEffect(() => {
-    if (view !== "read" || motionPaused || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setChapterIntro(null);
-      return;
-    }
-    if (lastChapterRef.current === readerChapterIndex) return;
-    lastChapterRef.current = readerChapterIndex;
-    setChapterIntro({ index: readerChapterIndex, title: readerChapter.title });
-    const timer = window.setTimeout(() => setChapterIntro(null), 1800);
-    return () => window.clearTimeout(timer);
-  }, [view, readerChapterIndex, readerChapter.title, motionPaused]);
   const flags = new Set(choices.flatMap((c) => c.sets));
   const choiceCount = useRef(choices.length);
   choiceCount.current = choices.length;
@@ -247,7 +208,6 @@ export default function Experience({ demo = false }: { demo?: boolean }) {
     }
   };
   const start = (selected: Story = story) => {
-    lastChapterRef.current = null;
     runId.current = crypto.randomUUID();
     setStory(selected);
     setChoices([]);
@@ -366,18 +326,14 @@ export default function Experience({ demo = false }: { demo?: boolean }) {
         <StoryReader story={story} chapterIndex={readerChapterIndex} forkIndex={forkIndex}
           completedChapters={path.boundaries.length} font={font} onFontChange={setFont}>
           <ReadingPassage fork={fork} flags={flags} font={font} />
-          {feedback ? <ChoiceFeedback option={feedback} publicDetails onContinue={next} />
+          {feedback ? <ChoiceFeedback option={feedback} onContinue={next} />
             : <ReadingChoices fork={fork} onChoose={setFeedback} />}
         </StoryReader>
       )}
       {view === "chapter" && (
         <StoryChapterReview chapter={chapter} chapterIndex={recapIndex} name={story.card.name}
-          choices={choices} coach={lastFragment ? chapter.coach[lastFragment] : undefined}
+          choices={choices} coach={lastFragment ? chapter.coach[lastFragment] : undefined} fragment={lastFragment} paused={motionPaused}
           finished={path.finished} onContinue={() => go(path.finished ? "ending" : "read")}>
-          {lastFragment && <div className="fragment-pop" ref={fragmentRef}>
-            <span className="fragment-star" aria-hidden="true">✦</span>
-            <div><small>获得一枚碎片</small><strong>{info[lastFragment].label}</strong></div>
-          </div>}
           <p className="muted small">
             碎片取本章最常出现的维度；各维度次数相同时，以最后一次为准。
           </p>
@@ -430,12 +386,8 @@ export default function Experience({ demo = false }: { demo?: boolean }) {
         />
       )}
     </main>
-    {chapterIntro && <div className="chapter-intro" aria-hidden="true">
-      <div className="chapter-intro-inner">
-        <span>CHAPTER {String(chapterIntro.index + 1).padStart(2, "0")}</span>
-        <strong>{chapterIntro.title}</strong>
-      </div>
-    </div>}
+    <StoryChapterIntro chapterIndex={view === "read" ? readerChapterIndex : undefined}
+      title={readerChapter.title} journeyKey={runId.current ?? story.id} paused={motionPaused} />
     </>
   );
 }

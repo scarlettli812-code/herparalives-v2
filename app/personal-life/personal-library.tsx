@@ -3,7 +3,7 @@
 import Link from "next/link";
 import StoryBook from "./story-book";
 import { ChoiceFeedback, ReadingPassage, StoryReader } from "../story-reading";
-import { StoryChapterReview, StoryEnding, StoryOpening } from "../story-stages";
+import { StoryChapterIntro, StoryChapterReview, StoryEnding, StoryOpening } from "../story-stages";
 import VortexScene from "../vortex-scene";
 import { useEffect, useState } from "react";
 import {
@@ -11,7 +11,6 @@ import {
 } from "@/lib/personal-reflection";
 import type { PrivateJourney } from "@/server/personal-reflection-store";
 import LaunchPanel from "./launch-panel";
-import { DIMENSION_INFO, DIMENSIONS } from "@/lib/dimensions";
 import { adaptPersonalPremise, type CreationNotes } from "@/lib/personal-coach";
 import { findFork } from "@/lib/journey";
 import PersonalReflection from "./reflection";
@@ -47,7 +46,6 @@ export default function PersonalLibrary({ demo = false }: { demo?: boolean }) {
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const [shelf, setShelf] = useState(false);
-  const [arriving, setArriving] = useState(false);
   const [intentDraft, setIntentDraft] = useState("");
   const [editingIntent, setEditingIntent] = useState(false);
   const [font, setFont] = useState(18);
@@ -126,8 +124,6 @@ export default function PersonalLibrary({ demo = false }: { demo?: boolean }) {
     setEditingIntent(false);
     setShelf(false);
     setShowReflection(reflection);
-    setArriving(sessionStorage.getItem("herpara-enter-story") === "1");
-    sessionStorage.removeItem("herpara-enter-story");
     history.replaceState(null, "", "/personal-life?journey=" + id + (reflection ? "#reflection" : ""));
     window.scrollTo(0, 0);
   }
@@ -161,7 +157,6 @@ export default function PersonalLibrary({ demo = false }: { demo?: boolean }) {
     setRequestedId(undefined);
     setShowReflection(false);
     setShelf(false);
-    setArriving(false);
     history.replaceState(null, "", "/personal-life");
     await perform(async () => setListing(await request<Listing>()));
   }
@@ -215,7 +210,7 @@ export default function PersonalLibrary({ demo = false }: { demo?: boolean }) {
   }
 
   return (
-    <main className={`museum immersive screen-${screen}${loaded ? " personal-story-flow" : " personal-museum"}${arriving ? " pl-arriving" : ""}${motion ? "" : " motion-paused"}`}>
+    <main className={`museum immersive screen-${screen}${loaded ? " personal-story-flow" : " personal-museum"}${motion ? "" : " motion-paused"}`}>
       <VortexScene active={false} paused={!motion} />
       <header className="game-hud">
         {loaded || shelf ? <button className="game-back" onClick={() => {
@@ -245,7 +240,7 @@ export default function PersonalLibrary({ demo = false }: { demo?: boolean }) {
         </div>
       )}
       {!loaded && <div className={"pl-shell" + (motion ? " pl-motion" : "")}>
-      {!shelf && <LaunchPanel demo={demo} onStart={begin}
+      {!shelf && <LaunchPanel demo={demo} onStart={begin} motionPaused={!motion}
         archive={listing && <ResumeCard listing={listing} pending={pending}
           onOpen={(id, reflection) => perform(() => open(id, reflection))} onShelf={openShelf} />}
         reloadLibrary={async () => { try { setListing(await request<Listing>()); } catch { /* The entry handles unavailability. */ } }} />}
@@ -295,7 +290,7 @@ export default function PersonalLibrary({ demo = false }: { demo?: boolean }) {
               )}>
               {feedbackFork && lastStep ? <>
                 <ReadingPassage fork={feedbackFork.fork} flags={flags} font={font} continuation={lastStep.option.outcome} />
-                <ChoiceFeedback option={lastStep.option} description={lastStep.option.reason} disabled={pending}
+                <ChoiceFeedback option={lastStep.option} disabled={pending}
                   onContinue={() => perform(async () => { await saveReading({ action: "feedback" }); })} />
               </> : <StoryBook key={loaded.journey.id + ":" + readerPosition.fork.id}
                 fork={readerPosition.fork} flags={flags} font={font} initialPage={loaded.journey.scene_index}
@@ -324,16 +319,11 @@ export default function PersonalLibrary({ demo = false }: { demo?: boolean }) {
           {screen === "chapter" && lastStep && reviewed && (
             <StoryChapterReview chapter={reviewed} chapterIndex={story.chapters.indexOf(reviewed)}
               name={story.card.name} choices={facts.steps.map(({ option }) => option)}
+              fragment={earned} coach={earned ? reviewed.coach[earned] : undefined} paused={!motion}
               finished={Boolean(facts.ending)} disabled={pending} onContinue={() => perform(async () => {
                 await saveReading({ action: "review" });
               })}>
-              <p className="fragment-earned">
-                ✦ 本章处境 · {DIMENSIONS.flatMap((dim) => {
-                  const [before, after] = facts.points.slice(-2).map(({ values }) => values[dim]);
-                  return before === after ? [] : [DIMENSION_INFO[dim].label + (after > before ? "上升" : "回落")];
-                }).join("、") || "暂时持平"}
-              </p>
-              {earned && <p className="muted small">拾起一枚「{DIMENSION_INFO[earned].label}」碎片，已记入「我的」。</p>}
+              {earned && <p className="muted small">碎片已记入「我的」。</p>}
             </StoryChapterReview>
           )}
           {screen === "ending" && facts.ending && (reflecting ? (
@@ -364,6 +354,8 @@ export default function PersonalLibrary({ demo = false }: { demo?: boolean }) {
           ))}
         </>
       )}
+      <StoryChapterIntro chapterIndex={screen === "read" ? readerPosition?.chapterIndex : undefined}
+        title={readerPosition ? story?.chapters[readerPosition.chapterIndex].title : undefined} journeyKey={activeId} paused={!motion} />
       <p className="game-endnote">人物与未来均为虚构 · 不替你选择人生</p>
     </main>
   );

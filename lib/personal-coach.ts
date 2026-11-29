@@ -12,7 +12,7 @@ export type CreationNotes = {
   dialogue: CoachTurn[];
 };
 
-const stockQuestion = /哪些条件|现实条件|时间、钱|某个人|卡住你|先看清这件事/;
+const stockQuestion = /^(?:你)?(?:最在意什么|想探索什么|希望看清什么|有什么想说的)[？?。]?$|没法当作没发生过/;
 
 export function contentTokens(text: string) {
   const chunks = text.split(/[，。！？、；\s,.!?;：:""「」『』]/u).map((item) => item.trim()).filter((item) => item.length >= 2);
@@ -30,7 +30,7 @@ export function isThin(text: string) {
 }
 
 export function isStockQuestion(question: string) {
-  return stockQuestion.test(question);
+  return stockQuestion.test(question.trim());
 }
 
 export function keywords(text: string) {
@@ -89,13 +89,17 @@ function dilemma(text: string) {
 }
 
 function topicOf(text: string) {
-  const named = text.match(/失恋|分手|创业|稳定的收入|管理/)?.[0];
-  if (named) return named;
-  return clausesOf(text).find((clause) => !isIntroClause(clause))?.slice(0, 12) ?? "";
+  const clauses = clausesOf(text).filter((clause) => !isIntroClause(clause));
+  const dilemmaClause = clauses.find((clause) => /不确定|犹豫|不知道|要不要|舍不得|又想|还是/.test(clause));
+  return clip(dilemmaClause ?? clauses[0] ?? "", 35);
 }
 
 function confused(text: string) {
   return /什么意思|没看懂|不明白|听不懂|没懂|啥意思/.test(text.trim());
+}
+
+export function substantiveAnswer(text: string) {
+  return !isThin(text) && !confused(text) && !/^(?:不知道|没想好|不确定|不清楚|随便)[。！…]*$/.test(text.trim());
 }
 
 export function respondAsCoach(input: {
@@ -110,39 +114,37 @@ export function respondAsCoach(input: {
 }) {
   const source = composeSituation(input);
   const last = input.answers.at(-1)?.answer ?? "";
+  const useful = input.answers.map(({ answer }) => answer.trim()).filter(substantiveAnswer);
   const sides = dilemma(source);
   const topic = topicOf(source);
   const turn = input.answers.length;
   const originalQuestion = sides
-    ? `你是想${sides.want}，还是先保住${sides.worry}？`
-    : topic ? `关于${topic}，你现在最放不下的是什么？` : "这件事里，你现在最放不下的是什么？";
-  const explorationTheme = sides
-    ? `你想${sides.want}，又放不下${sides.worry}。`
-    : topic ? `故事从你写下的「${topic}」出发。` : clip(source, 160) || "还需要一件具体的事，故事才知道从哪里出发。";
+    ? `如果想${sides.want}，还能保住${sides.worry}吗？`
+    : `面对「${clip(topic || source, 60)}」，下一步可以怎么选？`;
+  const premise = sides ? `想${sides.want}，又担心失去${sides.worry}。` : clip(source, 146).replace(/[。！？]+$/, "") + "。";
+  const explorationTheme = useful.length
+    ? `${premise} 你在对话中补充了「${useful.map((answer) => clip(answer.replace(/[。！？]+$/, ""), 42)).join("」「")}」。故事会从这些细节展开。`
+    : premise;
   const pack = (question: string) => ({
     question, originalQuestion: clip(originalQuestion, 240), explorationTheme: clip(explorationTheme, 240),
   });
+  if (turn >= 3 || useful.length >= 2) return pack("");
   if (turn > 0 && confused(last)) {
     return pack(sides
-      ? `我换个说法：你是更想保住${sides.worry}，还是更想试试${sides.want}？`
-      : "我换个说法：这件事里，你更想留下什么，又更想试试什么？");
+      ? `我换个说法：如果你真的去${sides.want}，${sides.worry}会在哪一步受影响？`
+      : "我换个说法：如果明天就要做个决定，你会先做哪件小事？");
   }
-  if (turn > 0 && isThin(last)) {
-    return pack(topic
-      ? `我们回到你写的${topic}。用你自己的话说，已经发生的是哪一件？`
-      : "你刚才那句我没法接住。用一两句说说，已经发生了什么？");
+  if (turn > 0 && !substantiveAnswer(last)) {
+    return pack("我们先回到刚才这件事。最近发生了什么，让你又开始考虑这个选择？");
   }
   if (turn === 0) {
     return pack(sides
-      ? `你想${sides.want}，又放不下${sides.worry}。这两边，你现在更靠近哪一边？`
+      ? `你想${sides.want}，也担心失去${sides.worry}。如果只迈出第一步，你打算怎么做？`
       : topic
-        ? `你提到${topic}。这件事里，你现在最放不下的是什么？`
-        : "这件事里，你现在最放不下的是什么？");
+        ? `你提到「${topic}」。如果明天要为这件事做点什么，你会先做哪一步？`
+        : "如果你明天要为这件事做点什么，会先做哪一步？");
   }
-  if (turn === 1) {
-    return pack(`你说更在意${clip(last, 18)}。如果先按这个来，你觉得会错过什么？`);
-  }
-  return pack("");
+  return pack(`你刚才写了「${clip(last.replace(/[。！？]+$/, ""), 30)}」。这一步最可能被什么卡住？`);
 }
 
 type ProfileContext = {
@@ -150,8 +152,6 @@ type ProfileContext = {
   bonds?: string;
   dialogue?: CoachTurn[];
 };
-
-const missingDetail = "未提及，可以补写。";
 
 function groundedDetails(source: string, context: ProfileContext) {
   const original = clausesOf(source);
@@ -174,32 +174,31 @@ function groundedDetails(source: string, context: ProfileContext) {
 export function groundProfile(profile: Profile, source: string, context: ProfileContext): Profile {
   const details = groundedDetails(source, context);
   const supportingText = [source, ...(context.dialogue?.map(({ answer }) => answer) ?? [])].join("。");
-  const fields = Object.entries(details).map(([key, grounded]) => {
-    const suggested = profile[key as keyof typeof details];
-    return [key, grounded || (suggested && reflects(supportingText, suggested) ? suggested : missingDetail)];
-  });
   return {
     ...profile,
     situation: reflects(source, profile.situation) ? profile.situation : clip(source, 240) || profile.situation,
-    ...Object.fromEntries(fields),
+    relations: details.relations || profile.relations,
+    resources: details.resources || profile.resources,
+    constraints: details.constraints || profile.constraints,
+    fixedFacts: details.fixedFacts || (reflects(supportingText, profile.fixedFacts) && supportingText.includes(profile.fixedFacts)
+      ? profile.fixedFacts : clip(firstClause(source), 240) || "沿用已确认的故事起点。"),
   };
 }
 
 export function demoProfile(source: string, context: ProfileContext, portrait: Profile["portrait"]): Profile {
   const text = source.trim() || "她正站在自己的生活里。";
-  const details = groundedDetails(text, context);
-  return {
-    name: "她",
+  return groundProfile({
+    name: "周宁",
     portrait,
-    age: "由你设定",
-    occupation: clip(text.match(/我在([^，。；]{1,16})工作/u)?.[1] ?? "由你设定", 240),
+    age: text.match(/\d{2}\s*岁/u)?.[0] ?? "成年",
+    occupation: clip(text.match(/我在([^，。；]{1,16})工作/u)?.[1] ?? "职业暂不设限", 240),
     stage: clip(context.lifeStage || firstClause(text), 240),
     situation: clip(text, 240),
-    relations: details.relations || missingDetail,
-    resources: details.resources || missingDetail,
-    constraints: details.constraints || missingDetail,
-    fixedFacts: details.fixedFacts || missingDetail,
-  };
+    relations: "先围绕处境中已经出现的人展开。",
+    resources: "可以先用一次小尝试收集信息。",
+    constraints: "还需要知道尝试之后会发生什么。",
+    fixedFacts: clip(firstClause(text), 240),
+  }, text, context);
 }
 
 export function adaptPersonalPremise(bundle: PersonalStory, notes: CreationNotes): PersonalStory {

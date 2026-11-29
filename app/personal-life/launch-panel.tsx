@@ -9,10 +9,11 @@ import Departure, { jobLabel } from "./departure";
 import { launchRequest } from "./launch-request";
 
 type Overview = { eligible: boolean; remaining: number; jobs: GenerationSummary[]; modelAvailable: boolean };
-export default function LaunchPanel({ onStart, reloadLibrary, demo = false, archive }: {
+export default function LaunchPanel({ onStart, reloadLibrary, demo = false, archive, motionPaused }: {
   onStart: (id: string) => Promise<void>;
   demo?: boolean;
   archive?: ReactNode;
+  motionPaused: boolean;
   reloadLibrary: () => Promise<void>;
 }) {
   const [data, setData] = useState<Overview>();
@@ -29,7 +30,7 @@ export default function LaunchPanel({ onStart, reloadLibrary, demo = false, arch
   }
   useEffect(() => { void refresh(); }, []);
   function close() { setDraft(undefined); setJob(undefined); void refresh(); void reloadLibrary(); }
-  if (job) return <Departure initial={job} onExit={close} onStart={onStart} />;
+  if (job) return <Departure initial={job} onExit={close} onStart={onStart} motionPaused={motionPaused} />;
   if (draft && data) return <CreationWizard key={draft.id} id={draft.id} draft={draft.creation} remaining={data.remaining}
     modelAvailable={data.modelAvailable} demo={demo} onExit={close} onJob={(next) => { setDraft(undefined); setJob(next); }} />;
 

@@ -344,3 +344,25 @@
     transform: scale(1.15);
   }
 }
+
+.motion-paused .delta-chips span,
+.motion-paused .fragment-pop,
+.motion-paused .fragment-pop.is-inview,
+.motion-paused .fragment-pop.is-inview .fragment-star,
+.motion-paused .fragment-pop.is-inview::after {
+  animation: none !important;
+  opacity: 1;
+  transform: none;
+}
+.motion-paused .fragment-pop.is-inview::after { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .chapter-intro { display: none; }
+  .delta-chips span, .fragment-pop, .fragment-pop.is-inview,
+  .fragment-pop.is-inview .fragment-star, .fragment-pop.is-inview::after {
+    animation: none !important;
+    opacity: 1;
+    transform: none;
+  }
+  .fragment-pop.is-inview::after { display: none; }
+}

@@ -90,6 +90,21 @@ test("personal role details reflect her situation and Coach answers", () => {
   assert.doesNotMatch(ai.relations + ai.constraints, /邻居|信用卡/);
   assert.match(ai.constraints, /排班很紧/);
   const unrelated = demoProfile("我想过一种不一样的生活。", {}, "moon");
-  assert.match(unrelated.relations, /未提及/);
-  assert.match(unrelated.resources, /未提及/);
+  assert.ok(unrelated.name && unrelated.age && unrelated.occupation && unrelated.relations && unrelated.resources);
+  const inferred = groundProfile({ ...unrelated, resources: "手里有一段可用的空余时间。", fixedFacts: "她已经签了三年租约。" },
+    "我想过一种不一样的生活。", {});
+  assert.match(inferred.resources, /空余时间/);
+  assert.doesNotMatch(inferred.fixedFacts, /租约/);
+});
+
+test("the local Coach carries the replies into the confirmed direction and stops after two useful answers", () => {
+  const situation = "我在社区图书馆工作，最近有人邀请我参与流动阅读项目，我不确定该答应还是先试一场。";
+  const opening = respondAsCoach({ situation, answers: [] });
+  const first = { question: opening.question, answer: "同事愿意帮我顶一次班。" };
+  const next = respondAsCoach({ situation, answers: [first] });
+  assert.match(next.question, /顶一次班/);
+  const summary = respondAsCoach({ situation, answers: [first, { question: next.question, answer: "周日半天要留给写作。" }] });
+  assert.equal(summary.question, "");
+  assert.match(summary.explorationTheme, /顶一次班/);
+  assert.match(summary.explorationTheme, /半天要留给写作/);
 });

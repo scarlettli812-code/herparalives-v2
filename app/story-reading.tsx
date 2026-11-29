@@ -68,33 +68,29 @@ export function StoryReader({ story, chapterIndex, forkIndex, completedChapters,
   );
 }
 
-export function ChoiceFeedback({ option, description, onContinue, disabled, publicDetails = false, children }: {
+export function ChoiceFeedback({ option, onContinue, disabled }: {
   option: StoryOption;
-  description?: string;
-  publicDetails?: boolean;
   onContinue: () => void;
   disabled?: boolean;
-  children?: ReactNode;
 }) {
   return (
-    <div className={publicDetails ? "coach choice-feedback" : "coach"} aria-live="polite">
+    <div className="coach choice-feedback" aria-live="polite">
       <p className="eyebrow">选择之后 · {DIMENSION_INFO[option.dimension].label}
-        {publicDetails && (option.direction === "up" ? " ↑" : " ↓")}
+        {option.direction === "up" ? " ↑" : " ↓"}
       </p>
       <h3>{option.text}</h3>
-      {publicDetails && <div className="delta-chips">
+      <div className="delta-chips">
         {Object.entries(option.deltas).filter(([, value]) => value).map(([dimension, value]) =>
           <span key={dimension} className={(value ?? 0) > 0 ? "up" : "down"}>
             {DIMENSION_INFO[dimension as keyof typeof DIMENSION_INFO].label}{(value ?? 0) > 0 ? " +" : " "}{value}
           </span>)}
-      </div>}
-      <p>{description ?? option.reason}</p>
-      {publicDetails ? <div className="feedback-grid">
+      </div>
+      <p>{option.reason}</p>
+      <div className="feedback-grid">
         <div><small>获得</small><p>{option.gain ?? "—"}</p></div>
         <div><small>代价</small><p>{option.cost}</p></div>
         <div><small>仍然未知</small><p>{option.unknown ?? "—"}</p></div>
-      </div> : <p className="muted">代价：{option.cost}</p>}
-      {children}
+      </div>
       <button className="primary" disabled={disabled} onClick={onContinue}>继续这段人生 →</button>
     </div>
   );

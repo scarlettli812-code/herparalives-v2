@@ -14,10 +14,11 @@ export function jobLabel(job: GenerationSummary) {
   const chapter = Math.ceil(job.stage / 2);
   return job.stage % 2 ? `准备第 ${chapter} 章` : `审校第 ${chapter} 章`;
 }
-export default function Departure({ initial, onExit, onStart }: {
+export default function Departure({ initial, onExit, onStart, motionPaused }: {
   initial: GenerationSummary;
   onExit: () => void;
   onStart: (id: string) => Promise<void>;
+  motionPaused: boolean;
 }) {
   const [job, setJob] = useState(initial);
   const [round, setRound] = useState(0);
@@ -74,8 +75,7 @@ export default function Departure({ initial, onExit, onStart }: {
   function enterStory() {
     if (!job.story_id) return;
     const go = () => action(() => onStart(job.story_id!));
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) { void go(); return; }
-    sessionStorage.setItem("herpara-enter-story", "1");
+    if (motionPaused || matchMedia("(prefers-reduced-motion: reduce)").matches) { void go(); return; }
     setLeaving(true);
     window.setTimeout(() => { void go(); }, 680);
   }
