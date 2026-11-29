@@ -4,7 +4,7 @@ import { assemblePersonalStory, blueprintSchema, chapterOutputSchema, endingRequ
   GENERATION_VERSION, graphContract, validBlueprint, validChapter } from "@/lib/personal-generation";
 import { currentSession } from "@/server/auth";
 import { llmConfigured, storyModel } from "@/server/llm";
-import { AUDIT_PROMPT, BLUEPRINT_PROMPT, CHAPTER_PROMPT, CLARIFY_PROMPT, PROFILE_PROMPT } from "@/server/personal-generation-prompts";
+import { ASSESS_PROMPT, AUDIT_PROMPT, BLUEPRINT_PROMPT, CHAPTER_PROMPT, CLARIFY_PROMPT, PROFILE_PROMPT } from "@/server/personal-generation-prompts";
 import { claimedJob, generationOverview, privateModel, publicJob, readGeneration, updateGeneration } from "@/server/personal-generation-store";
 import { reflectionStoreConfigured } from "@/server/personal-reflection-store";
 import { sameBrowserOrigin } from "@/server/request-origin";
@@ -16,6 +16,7 @@ const fail = (message: string, status: number) => response({ message }, status);
 const unavailable = () => fail("私人故事服务暂不可用。", 503);
 const safety = () => fail("如果你或他人现在可能受到伤害，请先离开危险环境，联系当地紧急服务或可信任的人。你也可以寻求专业的线下支持。", 422);
 const auditSchema = z.object({ ok: z.boolean(), issues: z.array(z.string().max(240)).max(8) });
+const assessSchema = z.object({ ok: z.boolean(), missing: z.string().trim().max(160).default("") });
 const errors: Record<string, [string, number]> = {
   eligibility: ["此账号尚未获得内测资格。", 403],
   credits: ["当前没有可用的生成资格。", 409],
@@ -108,6 +109,13 @@ export async function POST(request: Request) {
     const userId = session.userId;
     const data = parsed.data;
     if (needsSafetySupport(data)) return safety();
+    if (data.action === "assess") {
+      if (!llmConfigured()) return fail("这会儿只能先按字数看看。", 503);
+      const out = await privateModel(userId, "coach", ASSESS_PROMPT, { situation: data.situation }, assessSchema,
+        { timeoutMs: 15000, maxTokens: 180 });
+      if (!out.ok) return fail("这会儿没能看清这段话，可以再补一两句具体的事。", out.error.code === "limited" ? 429 : 503);
+      return response({ value: out.data });
+    }
     if (data.action === "coach" || data.action === "profile") {
       if (!llmConfigured()) return fail("这会儿还不能代为往下问，你可以自己写。", 503);
       const input = redactFields(data);

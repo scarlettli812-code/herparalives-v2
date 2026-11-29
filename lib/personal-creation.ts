@@ -23,14 +23,41 @@ export const lifeNotesSchema = z.object({
 });
 export type LifeNotes = z.infer<typeof lifeNotesSchema>;
 const emptyNotes: LifeNotes = { lifeStage: "", crossroads: "", bonds: "", longing: "", unlived: "" };
+export const SITUATION_MIN = 20;
 export function situationCharacters(parts: string[]) {
   return [...parts.join("").replace(/[^\p{L}\p{N}]/gu, "")];
 }
+export function situationFeedback(text: string) {
+  const characters = situationCharacters([text]);
+  const count = characters.length;
+  if (count < SITUATION_MIN) {
+    return {
+      kind: "short" as const, count, need: SITUATION_MIN,
+      message: `还短了一点，再写一些。现在 ${count} 字，写到 ${SITUATION_MIN} 字左右就可以。`,
+    };
+  }
+  const compact = characters.join("");
+  const repeated = new Set(characters).size <= 2 || /^(.{1,4})\1+$/u.test(compact);
+  const chinese = /[\u4e00-\u9fff]/u.test(text);
+  if (repeated || !chinese) {
+    return {
+      kind: "unclear" as const,
+      missing: "还看不清这件事。请写清：发生了什么、谁参与、你在哪两件事之间犹豫。",
+      message: "还看不清这件事。请写清：发生了什么、谁参与、你在哪两件事之间犹豫。",
+    };
+  }
+  const missing = [
+    !/发生|最近|因为|突然|已经|那天|开始|结束|分手|离职|辞职|搬家|决定|做了|说了|失恋|工作|家里/u.test(text) && "发生了什么",
+    !/我|妈|爸|朋友|同事|他|她|伴侣|孩子|家人|领导|对象|父母/u.test(text) && "谁参与",
+    !/还是|犹豫|不知道|要不要|一边|舍不得|怕|想|可是|但是|又/u.test(text) && "你在哪两件事之间犹豫",
+  ].filter((item): item is string => Boolean(item));
+  if (missing.length >= 2) {
+    const message = `还可以补上：${missing.join("、")}。`;
+    return { kind: "unclear" as const, missing: message, message };
+  }
+}
 export function situationGap(parts: string[]) {
-  const characters = situationCharacters(parts);
-  if (characters.length === 0) return "先留下一点她的生活。一个路口，或一句还没说完的话，就够开始。";
-  if (characters.length < 8 || new Set(characters).size < 4) return "再多写一两句就好：她正处在怎样的日子，眼前有什么放不下。";
-  if (/^(.{1,4})\1+$/u.test(characters.join(""))) return "换一句平常的话吧。重复的字，还不能让故事认出她。";
+  return situationFeedback(parts.join("\n"))?.message;
 }
 export const issueSchema = z.object({
   category: z.enum(THEMES),
@@ -97,6 +124,7 @@ export function needsSafetySupport(value: unknown) {
 }
 
 export const creationActionSchema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("assess"), consent: z.literal(true), situation: z.string().trim().min(1).max(800) }),
   z.object({ action: z.literal("coach"), consent: z.literal(true), issue: issueSchema, answers: z.array(z.object({
     question: required, answer: required,
   })).max(3) }),

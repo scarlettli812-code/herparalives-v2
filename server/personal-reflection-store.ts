@@ -74,7 +74,6 @@ export async function privateLibrary(userId: string) {
   const bundle = current && bundles.get(current.story_id);
   let resume;
   if (current && bundle) {
-    let located = false;
     let chapterIndex = 0;
     let forkIndex = 0;
     let chapterTitle = bundle.story.chapters[0]?.title ?? "";
@@ -84,15 +83,8 @@ export async function privateLibrary(userId: string) {
       chapterIndex = position?.chapterIndex ?? Math.max(0, bundle.story.chapters.length - 1);
       forkIndex = position?.forkIndex ?? 0;
       chapterTitle = bundle.story.chapters[chapterIndex]?.title ?? chapterTitle;
-      located = Boolean(position) && current.started && !current.completed;
     } catch { /* A damaged path still shows the story card. */ }
-    const line = current.completed
-      ? "这段路已经走完，可以回去看看。"
-      : !current.started
-        ? "她还在故事开始之前。"
-        : located
-          ? `第 ${chapterIndex + 1} 章 · ${chapterTitle} · 岔路 ${forkIndex + 1}`
-          : "她正停在这一章的回望里。";
+    const line = current.completed ? "已经读完" : !current.started ? "还没开始读" : "可以接着读";
     resume = {
       journeyId: current.id, storyId: current.story_id, name: bundle.story.card.name,
       title: bundle.story.card.tagline, chapterTitle, chapterIndex, forkIndex,

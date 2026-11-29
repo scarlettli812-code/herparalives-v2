@@ -377,7 +377,7 @@ function remembered(listing: Listing): Resume | undefined {
   return {
     journeyId: journey.id, storyId: story.id, name: story.name, title: story.title, chapterTitle: "",
     chapterIndex: 0, forkIndex: 0, chapterCount: 0, completed: journey.completed, started: false,
-    line: journey.completed ? "这段路已经走完，可以回去看看。" : "她还在故事里，等你继续走。",
+    line: journey.completed ? "已经读完" : "可以接着读",
   };
 }
 
@@ -388,18 +388,19 @@ function ResumeCard({ listing, pending, onOpen, onShelf }: {
   if (!card) return listing.stories.length
     ? <button type="button" className="pl-link" onClick={onShelf}>查看我的全部故事</button>
     : null;
-  const place = card.chapterCount > 0 && card.started && !card.completed
-    ? `第 ${card.chapterIndex + 1} 章 / 共 ${card.chapterCount} 章${card.chapterTitle ? " · " + card.chapterTitle : ""} · 岔路 ${card.forkIndex + 1}`
-    : card.name;
+  const progress = !card.started ? "还没开始读"
+    : card.completed ? "已经读完"
+    : card.chapterCount > 0 ? `第 ${card.chapterIndex + 1} 章 · 岔路 ${card.forkIndex + 1}` : "可以接着读";
   return <article className="pl-resume">
-    <p className="eyebrow">WHERE SHE PAUSED</p>
+    <p className="eyebrow">上次读到</p>
     <h2>{card.title}</h2>
-    <p className="pl-resume-place">{place}</p>
-    <p>{card.line}</p>
-    <button type="button" className="primary" disabled={pending} onClick={() => onOpen(card.journeyId, card.completed)}>
-      {card.completed ? "回去看看" : "继续"}
-    </button>
-    <button type="button" className="pl-link" onClick={onShelf}>查看我的全部故事</button>
+    <p className="pl-resume-place">{card.name} · {progress}</p>
+    <div className="pl-resume-actions">
+      <button type="button" className="primary" disabled={pending} onClick={() => onOpen(card.journeyId, card.completed)}>
+        {card.completed ? "回去看看" : "继续你的故事"}
+      </button>
+      <button type="button" className="pl-link" onClick={onShelf}>查看全部</button>
+    </div>
   </article>;
 }
 

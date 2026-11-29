@@ -4,9 +4,10 @@ import { creationSchema, situationGap } from "./personal-creation.ts";
 import { adaptPersonalPremise, isStockQuestion, respondAsCoach } from "./personal-coach.ts";
 import { sampleStory } from "../content/stories/sample.ts";
 
-test("a short or repeated note explains what is still needed", () => {
-  assert.match(situationGap(["哈哈哈哈"]) ?? "", /再多写一两句|换一句/);
-  assert.equal(situationGap(["我刚失恋，心里空空的，不知道下一步"]), undefined);
+test("a short note asks for length, and a long empty note names what is missing", () => {
+  assert.match(situationGap(["哈哈哈哈"]) ?? "", /还短了一点/);
+  assert.match(situationGap(["哈".repeat(20)]) ?? "", /发生了什么/);
+  assert.equal(situationGap(["我刚失恋，心里空空的，不知道要不要再联系他一次。"]), undefined);
 });
 
 test("legacy creation drafts still parse without the newer fields", () => {

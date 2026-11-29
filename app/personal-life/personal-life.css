@@ -424,7 +424,9 @@
 }
 .pl-resume h2, .pl-shelf h2 { font: 1.55rem/1.45 var(--serif); margin: .35rem 0 .45rem; }
 .pl-resume-place { color: var(--muted); font-size: .92rem; margin: 0 0 .55rem; }
-.pl-resume .primary { margin: .85rem 0 .35rem; }
+.pl-resume .primary { margin: 0; }
+.pl-resume-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .9rem; margin-top: .9rem; }
+.pl-resume-actions .pl-link { min-height: 0; }
 .pl-shelf { padding: 0; border: 0; background: none; }
 .pl-shelf h1 { font: 2rem/1.45 var(--serif); margin: .2rem 0 1rem; }
 .pl-shelf article { margin-bottom: 1rem; }
@@ -464,3 +466,15 @@
 .motion-paused .pl-flip.is-open { transform: none; }
 .motion-paused .pl-flip.is-open .pl-flip-back { visibility: hidden; }
 .motion-paused .pl-flip.is-open .pl-flip-front { transform: none; }
+.personal-museum .pl-shell { padding-bottom: 1rem; }
+.personal-museum .pl-entry.reader { padding: .2rem 0 .2rem; }
+.personal-museum .pl-entry-copy h1 { font: 28px/1.4 var(--serif); letter-spacing: .04em; margin: 0 0 .4rem; }
+.personal-museum .pl-entry-verse p { margin: 0; font-size: 16px; line-height: 1.7; letter-spacing: .03em; }
+.personal-museum .pl-entry-copy .primary { margin-top: .55rem; }
+.personal-museum .pl-unlock-note { margin: .35rem 0 0; font-size: .8rem; }
+.personal-museum .pl-resume { margin: .9rem auto 0; min-height: 8.75rem; padding: 1rem 1.2rem; }
+.personal-museum .game-endnote { margin: .35rem 1rem .6rem; }
+@media (max-width: 720px) {
+  .personal-museum .pl-entry-copy h1 { font-size: 24px; }
+  .personal-museum .pl-resume { min-height: 0; }
+}

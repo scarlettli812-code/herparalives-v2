@@ -39,10 +39,9 @@ export default function LaunchPanel({ onStart, reloadLibrary, onMode, demo = fal
   return <section className="reader pl-entry">
     <div className="pl-entry-hero">
       <div className="pl-entry-copy">
-        <h1>把现实里的问号，<br />放进另一段人生。</h1>
+        <h1>写下一件还没想清楚的事。</h1>
         <div className="prose pl-entry-verse">
-          <p>写下她正站着的路口。<br />另一段日子，从这里分开。</p>
-          <p>你替她往下走。<br />走到尽头，再回头看。</p>
+          <p>它会变成一段可以选择的故事。<br />你来选。走到结尾，再回头看。</p>
         </div>
         {loading && <p role="status">正在为你打开这段旅程…</p>}
         {error === "请先登录账号。" ? <Link className="primary" href="/#collection">登录后创建故事</Link>
