@@ -2,10 +2,11 @@ import type { ReactNode } from "react";
 import { DIMENSION_INFO } from "@/lib/dimensions";
 import type { Fork, Story, StoryOption } from "@/lib/story-schema";
 
-export function ReadingPassage({ fork, flags, font }: {
+export function ReadingPassage({ fork, flags, font, continuation }: {
   fork: Fork;
   flags: ReadonlySet<string>;
   font: number;
+  continuation?: string;
 }) {
   return <>
     {fork.echoes.filter(({ ifFlag }) => flags.has(ifFlag)).map(({ ifFlag, text }) =>
@@ -13,6 +14,7 @@ export function ReadingPassage({ fork, flags, font }: {
     )}
     <div className="prose" style={{ fontSize: font }}>
       {fork.scenes.map((scene, index) => <p key={index}>{scene}</p>)}
+      {continuation?.trim() ? <p>{continuation}</p> : null}
     </div>
   </>;
 }
@@ -77,7 +79,7 @@ export function ChoiceFeedback({ option, description, onContinue, disabled, chil
     <div className="coach" aria-live="polite">
       <p className="eyebrow">选择之后 · {DIMENSION_INFO[option.dimension].label}</p>
       <h3>{option.text}</h3>
-      <p>{description ?? (option.outcome || option.reason)}</p>
+      <p>{description ?? option.reason}</p>
       <p className="muted">代价：{option.cost}</p>
       {children}
       <button className="primary" disabled={disabled} onClick={onContinue}>继续这段人生 →</button>

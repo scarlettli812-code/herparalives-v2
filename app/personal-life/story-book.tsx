@@ -39,9 +39,9 @@ export default function StoryBook({ fork, flags, font, initialPage, paginated, d
         flags={flags} font={font} />
     </div>
     {pageCount > 1 && <nav className="pl-book-controls" aria-label="故事翻页">
-      <button className="secondary" disabled={page === 0 || disabled} onClick={() => turn(page - 1)}>← 上一页</button>
-      <small aria-live="polite">第 {page + 1} / {pageCount} 页</small>
-      <button className="secondary" disabled={final || disabled} onClick={() => turn(page + 1)}>下一页 →</button>
+      <button type="button" className="secondary" disabled={page === 0 || disabled} onClick={() => turn(page - 1)}>← 上一页</button>
+      <small className="muted" aria-live="polite">第 {page + 1} / {pageCount} 页</small>
+      <button type="button" className="secondary" disabled={final || disabled} onClick={() => turn(page + 1)}>下一页 →</button>
     </nav>}
     {final && <ReadingChoices fork={fork} disabled={disabled} onChoose={onChoose} />}
   </section>;

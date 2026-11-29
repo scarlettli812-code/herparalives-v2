@@ -48,6 +48,7 @@ export default function PersonalLibrary({ demo = false }: { demo?: boolean }) {
   const [paginated, setPaginated] = useState(false);
   const [motion, setMotion] = useState(true);
   const [generateOnCompletion, setGenerateOnCompletion] = useState(false);
+  const [showReflection, setShowReflection] = useState(false);
   const [requestedId, setRequestedId] = useState<string>();
   const activeId = loaded?.journey.id;
   const running = loaded && statusOf(loaded.journey) === "generating";
@@ -73,7 +74,10 @@ export default function PersonalLibrary({ demo = false }: { demo?: boolean }) {
     if (!requestedId) return;
     let cancelled = false;
     request<Loaded>(undefined, requestedId).then((data) => {
-      if (!cancelled) setLoaded(data);
+      if (cancelled) return;
+      setLoaded(data);
+      const hash = location.hash;
+      setShowReflection(hash === "#reflection" || hash === "#life-insight");
     }).catch((cause: Error) => { if (!cancelled) setError(cause.message); });
     return () => { cancelled = true; };
   }, [requestedId]);
@@ -101,19 +105,35 @@ export default function PersonalLibrary({ demo = false }: { demo?: boolean }) {
   }
   const start = (storyId: string) => perform(() => begin(storyId, intention));
 
-  async function open(id: string) {
+  async function open(id: string, reflection = false) {
     const next = await request<Loaded>(undefined, id);
     setLoaded(next);
     setIntention("");
     setLaunchFocused(false);
     setGenerateOnCompletion(false);
-    history.replaceState(null, "", "/personal-life?journey=" + id);
+    setShowReflection(reflection);
+    history.replaceState(null, "", "/personal-life?journey=" + id + (reflection ? "#reflection" : ""));
+    window.scrollTo(0, 0);
+  }
+
+  function enterReflection() {
+    if (!loaded) return;
+    setShowReflection(true);
+    history.replaceState(null, "", "/personal-life?journey=" + loaded.journey.id + "#reflection");
+    window.scrollTo(0, 0);
+  }
+
+  function backToEnding() {
+    if (!loaded) return;
+    setShowReflection(false);
+    history.replaceState(null, "", "/personal-life?journey=" + loaded.journey.id);
     window.scrollTo(0, 0);
   }
 
   async function showList() {
     setLoaded(undefined);
     setRequestedId(undefined);
+    setShowReflection(false);
     history.replaceState(null, "", "/personal-life");
     await perform(async () => setListing(await request<Listing>()));
   }
@@ -152,6 +172,7 @@ export default function PersonalLibrary({ demo = false }: { demo?: boolean }) {
   const flags = new Set(visibleSteps?.flatMap(({ option }) => option.sets));
   const screen = !loaded ? "personal" : feedbackFork ? "read"
     : reviewDue ? "chapter" : facts?.ending ? "ending" : loaded.journey.started ? "read" : "situation";
+  const reflecting = showReflection && screen === "ending";
   const chapterCount = (facts?.points.length ?? 1) - 1 - (feedbackFork && reviewDue ? 1 : 0);
 
   function changeFont(size: number) {
@@ -168,16 +189,19 @@ export default function PersonalLibrary({ demo = false }: { demo?: boolean }) {
     <main className={`museum immersive screen-${screen}${loaded ? " personal-story-flow" : " personal-museum"}${motion ? "" : " motion-paused"}`}>
       <VortexScene active={false} paused={!motion} />
       <header className="game-hud">
-        {loaded ? <button className="game-back" onClick={showList}>← 我的平行人生</button> :
+        {loaded ? <button className="game-back" onClick={() => { if (reflecting) backToEnding(); else void showList(); }}>
+          ← {reflecting ? "结局" : "我的平行人生"}
+        </button> :
           <Link className="game-back" href="/#home">← 主界面</Link>}
-        <span className="game-location">{story?.card.tagline ?? "我的平行人生"}</span>
+        <span className="game-location">{reflecting ? "综合回望" : story?.card.tagline ?? "我的平行人生"}</span>
         <div className="hud-tools">
           <button className="motion-toggle" aria-label={motion ? "暂停动效" : "开启动效"} aria-pressed={!motion}
             onClick={() => { setMotion(!motion); localStorage.setItem("herpara-personal-motion", motion ? "off" : "on"); }}>
             {motion ? "Ⅱ" : "▷"}<span>动效</span>
           </button>
           <Link href="/#collection" className="my-entry" aria-label="我的">
-            <span className="my-avatar" aria-hidden="true">✧</span>我的
+            <span className="my-avatar" aria-hidden="true">✧</span>
+            <span>我的</span>
           </Link>
         </div>
       </header>
@@ -206,7 +230,7 @@ export default function PersonalLibrary({ demo = false }: { demo?: boolean }) {
             });
           }}>删除故事</button>
           {listing.journeys.filter(({ story_id }) => story_id === entry.id).map((journey, index) =>
-            <button className="pl-link" key={journey.id} disabled={pending} onClick={() => perform(() => open(journey.id))}>
+            <button className="pl-link" key={journey.id} disabled={pending} onClick={() => perform(() => open(journey.id, journey.completed))}>
               {journey.completed ? (journey.reflection_status === "generating" ? "已完成 · 正在生成回望" : "查看综合回望") : "继续体验"} · 第 {listing.journeys.filter(({ story_id }) => story_id === entry.id).length - index} 次
             </button>)}
         </section>)}
@@ -217,7 +241,7 @@ export default function PersonalLibrary({ demo = false }: { demo?: boolean }) {
           {screen === "situation" && <StoryOpening story={story} disabled={pending} onStart={() => perform(async () => {
             await saveReading({ action: "enter", consent: generateOnCompletion });
           })}>
-            <label className="personal-story-consent">
+            <label className="notice personal-story-consent">
               <input type="checkbox" checked={generateOnCompletion}
                 onChange={(event) => setGenerateOnCompletion(event.target.checked)} />
               {demo ? "完成故事后自动展开回望。" : "完成故事后生成深度回望。同意把已确认的脱敏主题、虚构故事和本局路径发送至当前 AI 服务。"}
@@ -227,19 +251,12 @@ export default function PersonalLibrary({ demo = false }: { demo?: boolean }) {
             <StoryReader story={story} chapterIndex={readerPosition.chapterIndex} forkIndex={readerPosition.forkIndex}
               completedChapters={chapterCount} font={font} onFontChange={changeFont}
               tools={!feedbackFork && readerPosition.fork.scenes.length > 1 && (
-                <button type="button" onClick={changeReadingMode}>{paginated ? "连续阅读" : "逐页阅读"}</button>
+                <button type="button" className="reader-mode" onClick={changeReadingMode}>{paginated ? "连续阅读" : "逐页阅读"}</button>
               )}>
               {feedbackFork && lastStep ? <>
-                <ReadingPassage fork={feedbackFork.fork} flags={flags} font={font} />
-                <ChoiceFeedback option={lastStep.option} disabled={pending} onContinue={() => perform(async () => {
-                  await saveReading({ action: "feedback" });
-                })}>
-                  {(lastStep.option.gain || lastStep.option.unknown) && <details className="personal-story-details">
-                    <summary>看看这个选择的得失</summary>
-                    {lastStep.option.gain && <p>获得：{lastStep.option.gain}</p>}
-                    {lastStep.option.unknown && <p>未可知：{lastStep.option.unknown}</p>}
-                  </details>}
-                </ChoiceFeedback>
+                <ReadingPassage fork={feedbackFork.fork} flags={flags} font={font} continuation={lastStep.option.outcome} />
+                <ChoiceFeedback option={lastStep.option} description={lastStep.option.reason} disabled={pending}
+                  onContinue={() => perform(async () => { await saveReading({ action: "feedback" }); })} />
               </> : <StoryBook key={loaded.journey.id + ":" + readerPosition.fork.id}
                 fork={readerPosition.fork} flags={flags} font={font} initialPage={loaded.journey.scene_index}
                 paginated={paginated} disabled={pending}
@@ -269,48 +286,41 @@ export default function PersonalLibrary({ demo = false }: { demo?: boolean }) {
               finished={Boolean(facts.ending)} disabled={pending} onContinue={() => perform(async () => {
                 await saveReading({ action: "review" });
               })}>
-              <p className="muted small">
-                本章五维变化 · {DIMENSIONS.flatMap((dim) => {
+              <p className="fragment-earned">
+                ✦ 本章处境 · {DIMENSIONS.flatMap((dim) => {
                   const [before, after] = facts.points.slice(-2).map(({ values }) => values[dim]);
                   return before === after ? [] : [DIMENSION_INFO[dim].label + (after > before ? "上升" : "回落")];
                 }).join("、") || "暂时持平"}
               </p>
-              <details className="personal-story-details">
-                <summary>回看这一章的选择</summary>
-                <ol className="choice-history">
-                  {facts.steps.filter(({ chapterId }) => chapterId === lastStep.chapterId).map(({ option }) =>
-                    <li key={option.id}><strong>{option.text}</strong><p>{option.outcome || option.reason}</p></li>)}
-                </ol>
-              </details>
+              <p className="muted small">只标出这一章有起落的维度。</p>
             </StoryChapterReview>
           )}
-          {screen === "ending" && facts.ending && (
-            <>
-              <StoryEnding story={story} ending={facts.ending} steps={facts.steps.map(({ chapterId, option }) => ({
-                option, chapter: story.chapters.findIndex(({ id }) => id === chapterId) + 1,
-              }))}>
-                <a className="primary" href="#life-insight">阅读综合回望 →</a>
-                <button className="secondary" disabled={pending} onClick={() => start(loaded.journey.story_id)}>
-                  再走一次岔路
-                </button>
-              </StoryEnding>
-              <div className={"pl-shell" + (motion ? " pl-motion" : "")} style={{ "--pl-reading-size": font + "px" } as React.CSSProperties}>
-                <PersonalReflection key={loaded.journey.id} bundle={loaded.bundle} facts={facts}
-                  report={report} status={statusOf(loaded.journey)} initialNote={loaded.journey.reflection_note}
-                  onReplay={() => start(loaded.journey.story_id)}
-                  onGenerate={async (includeNote) => {
-                    await request({ action: "generate", consent: true, includeNote, journeyId: loaded.journey.id });
-                    setLoaded(await request<Loaded>(undefined, loaded.journey.id));
-                  }}
-                  onSave={async (note: ReflectionNote) => {
-                    const result = await request<{ journey: PrivateJourney }>({
-                      action: "note", journeyId: loaded.journey.id, note,
-                    });
-                    setLoaded((existing) => existing && { ...existing, journey: result.journey });
-                  }} />
-              </div>
-            </>
-          )}
+          {screen === "ending" && facts.ending && (reflecting ? (
+            <div className={"pl-shell" + (motion ? " pl-motion" : "")} style={{ "--pl-reading-size": font + "px" } as React.CSSProperties}>
+              <PersonalReflection key={loaded.journey.id} bundle={loaded.bundle} facts={facts}
+                report={report} status={statusOf(loaded.journey)} initialNote={loaded.journey.reflection_note}
+                onReplay={() => start(loaded.journey.story_id)}
+                onGenerate={async (includeNote) => {
+                  await request({ action: "generate", consent: true, includeNote, journeyId: loaded.journey.id });
+                  setLoaded(await request<Loaded>(undefined, loaded.journey.id));
+                }}
+                onSave={async (note: ReflectionNote) => {
+                  const result = await request<{ journey: PrivateJourney }>({
+                    action: "note", journeyId: loaded.journey.id, note,
+                  });
+                  setLoaded((existing) => existing && { ...existing, journey: result.journey });
+                }} />
+            </div>
+          ) : (
+            <StoryEnding story={story} ending={facts.ending} steps={facts.steps.map(({ chapterId, option }) => ({
+              option, chapter: story.chapters.findIndex(({ id }) => id === chapterId) + 1,
+            }))}>
+              <button type="button" className="primary" onClick={enterReflection}>阅读综合回望 →</button>
+              <button type="button" className="secondary" disabled={pending} onClick={() => start(loaded.journey.story_id)}>
+                再走一次岔路
+              </button>
+            </StoryEnding>
+          ))}
         </>
       )}
       <p className="game-endnote">人物与未来均为虚构 · 不替你选择人生</p>
