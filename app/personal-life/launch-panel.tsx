@@ -51,7 +51,7 @@ export default function LaunchPanel({ onStart, reloadLibrary, demo = false, arch
       </div>
     </div>
     {archive}
-    {data?.jobs.filter(({ status, id }) => status !== "cancelled" && id !== active?.id).map((item) => <div className="pl-job-row" key={item.id}>
+    {data?.jobs.filter(({ status, id }) => status !== "ready" && status !== "cancelled" && id !== active?.id).map((item) => <div className="pl-job-row" key={item.id}>
       <strong>{jobLabel(item)}</strong>
       <button className="pl-link" onClick={async () => {
         try {
@@ -59,7 +59,7 @@ export default function LaunchPanel({ onStart, reloadLibrary, demo = false, arch
           const entry = await launchRequest<{ creation: Creation }>(undefined, item.id);
           setDraft({ id: item.id, creation: entry.creation });
         } catch (cause) { setError(cause instanceof Error ? cause.message : "暂时无法读取草稿。"); }
-      }}>{item.status === "draft" ? "继续创建" : item.status === "ready" ? "查看故事卡" : "查看生成状态"}</button>
+      }}>{item.status === "draft" ? "继续创建" : "查看生成状态"}</button>
       {item.status === "draft" && <button className="pl-link" onClick={async () => {
         if (!window.confirm("删除这份私人草稿？")) return;
         try { await launchRequest({ action: "cancel", id: item.id }); await refresh(); }

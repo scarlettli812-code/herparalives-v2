@@ -419,7 +419,9 @@ function StoryShelf({ listing, pending, onOpen, onReplay, onDelete }: {
         <h2>{entry.title}</h2>
         <p className="pl-resume-place">{entry.name}</p>
         <div className="pl-actions">
-          <button type="button" className="secondary" disabled={pending} onClick={() => onReplay(entry.id)}>再走一次</button>
+          <button type="button" className="secondary" disabled={pending} onClick={() => onReplay(entry.id)}>
+            {journeys.length ? "再走一次" : "开始阅读"}
+          </button>
           <button type="button" className="pl-link" disabled={pending} onClick={() => onDelete(entry.id)}>删除故事</button>
         </div>
         {journeys.map((journey, index) => <button type="button" className="pl-link" key={journey.id} disabled={pending}
