@@ -27,7 +27,9 @@ export const optionSchema = z.object({
   // 即时反馈卡：原因和代价，例如"你接受了母亲的支持 / 代价：下个月的决定要和她商量"。
   reason: z.string(),
   // 不展示给用户的内部变化量，用于雷达图形状和结局轨迹。
-  deltas: z.partialRecord(dimension, z.number().int().min(-3).max(3)).default({}),
+  // 五维只做正向记录：代价写在 cost 文案与剧情里，不进数值。
+  // 因此 deltas 只接受 0–3 的整数（旧数据里的负值在迁移时已清理）。
+  deltas: z.partialRecord(dimension, z.number().int().min(0).max(3)).default({}),
   // 记下这个选择，供后面章节的"因为你曾……"和结局判定使用。
   sets: z.array(flag).default([]),
   // 下一步：可指向任意岔路 id，用来表达分叉与汇合；省略时按顺序进入下一岔路。

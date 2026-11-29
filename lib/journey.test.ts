@@ -112,31 +112,86 @@ test("benchmark story yields three fragments and a flag-driven ending", () => {
 // ── 正式标杆故事《陈映真·她接住的那一半》：5 章 × 3 次选择 ──
 import { chenYingzhenHalfStory } from "../content/stories/chen-yingzhen-half.ts";
 
-test("published benchmark story has five chapters, fifteen choices and five endings", () => {
+test("published benchmark story has five chapters and branch-aware structure", () => {
   assert.equal(chenYingzhenHalfStory.status, "published");
   assert.equal(chenYingzhenHalfStory.chapters.length, 5);
-  assert.equal(
-    chenYingzhenHalfStory.chapters.reduce((n, c) => n + c.forks.length, 0),
-    15,
-  );
-  for (const chapter of chenYingzhenHalfStory.chapters) {
-    assert.equal(chapter.forks.length, 3);
-    for (const fork of chapter.forks) assert.equal(fork.options.length, 3);
-  }
+  // 第 3 章有两条支线（筛查线 / 门诊线），岔路数不再是固定 3。
+  const third = chenYingzhenHalfStory.chapters[2];
+  assert.equal(third.forks.length, 4);
+  const thirdIds = third.forks.map((f) => f.id);
+  assert.ok(thirdIds.includes("CH-3B-screening"));
+  assert.ok(thirdIds.includes("CH-3B-clinic"));
+  for (const chapter of chenYingzhenHalfStory.chapters)
+    for (const fork of chapter.forks)
+      assert.ok(fork.options.length >= 2 && fork.options.length <= 4);
   assert.ok(chenYingzhenHalfStory.endings.length >= 4);
   assert.ok(chenYingzhenHalfStory.endings.some((e) => e.fallback));
 });
 
-test("first-option path finishes with fifteen fragments and a fallback-safe ending", () => {
-  const choices = chenYingzhenHalfStory.chapters.flatMap((c) =>
-    c.forks.map((f) => f.options[0]),
-  );
-  assert.equal(choices.length, 15);
-  const path = traverse(chenYingzhenHalfStory, choices);
-  assert.equal(path.finished, true);
-  assert.deepEqual(path.boundaries, [3, 6, 9, 12, 15]);
-  assert.equal(earnedFragments(chenYingzhenHalfStory, choices).length, 5);
-  // 第一章三选项的维度：判断清晰度 / 事业进展 / 关系支持 → 多数并列，取最后一次 → relationship
-  assert.equal(earnedFragments(chenYingzhenHalfStory, choices)[0], "relationship");
-  assert.equal(journeyState(choices).achievement > 0, true);
+test("both chapter-3 branches finish with five fragments and reach an ending", () => {
+  const byId = (forkId: string, optionId: string) => {
+  const ref = findFork(chenYingzhenHalfStory, forkId);
+  const option = ref?.fork.options.find((o) => o.id === optionId);
+  if (!option) throw new Error(`missing option ${optionId} in ${forkId}`);
+  return option;
+};
+
+  // 筛查线：接项目 → 筛查支线 → 汇合 CH-3C
+  const screening = [
+    byId("CH-1A", "ch1a-quiet-ask"),
+    byId("CH-1B", "ch1b-stay"),
+    byId("CH-1C", "ch1c-start-anyway"),
+    byId("CH-2A", "ch2a-keep-helping"),
+    byId("CH-2B", "ch2b-add-visit"),
+    byId("CH-2C", "ch2c-stand-ground"),
+    byId("CH-3A", "ch3a-lead"),
+    byId("CH-3B-screening", "ch3b-invest"),
+    byId("CH-3C", "ch3c-keep-writing"),
+    byId("CH-4A", "ch4a-go-home"),
+    byId("CH-4B", "ch4b-ask-how"),
+    byId("CH-4C", "ch4c-meet"),
+    byId("CH-5A", "ch5a-worth-it"),
+    byId("CH-5B", "ch5b-hold"),
+    byId("CH-5C", "ch5c-chosen"),
+  ];
+  const p1 = traverse(chenYingzhenHalfStory, screening);
+  assert.equal(p1.finished, true);
+  assert.equal(earnedFragments(chenYingzhenHalfStory, screening).length, 5);
+  assert.deepEqual(p1.boundaries, [3, 6, 9, 12, 15]);
+
+  // 门诊线：不接项目 → 门诊支线 → 同一处 CH-3C 汇合
+  const clinic = [
+    byId("CH-1A", "ch1a-quiet-ask"),
+    byId("CH-1B", "ch1b-stay"),
+    byId("CH-1C", "ch1c-start-anyway"),
+    byId("CH-2A", "ch2a-keep-helping"),
+    byId("CH-2B", "ch2b-add-visit"),
+    byId("CH-2C", "ch2c-stand-ground"),
+    byId("CH-3A", "ch3a-decline"),
+    byId("CH-3B-clinic", "ch3b-clinic-slow"),
+    byId("CH-3C", "ch3c-reply"),
+    byId("CH-4A", "ch4a-go-home"),
+    byId("CH-4B", "ch4b-ask-how"),
+    byId("CH-4C", "ch4c-meet"),
+    byId("CH-5A", "ch5a-worth-it"),
+    byId("CH-5B", "ch5b-hold"),
+    byId("CH-5C", "ch5c-chosen"),
+  ];
+  const p2 = traverse(chenYingzhenHalfStory, clinic);
+  assert.equal(p2.finished, true);
+  assert.equal(earnedFragments(chenYingzhenHalfStory, clinic).length, 5);
+  // 两条线都落在同一处汇合：CH-3C 之后章节数一致
+  assert.equal(p1.boundaries.length, p2.boundaries.length);
+
+  // 从 CH-3A 直接看：不接项目应当落到门诊支线，而不是筛查支线
+  const afterDecline = traverse(chenYingzhenHalfStory, [
+    ...screening.slice(0, 3),
+    byId("CH-3A", "ch3a-decline"),
+  ]);
+  assert.equal(afterDecline.current?.fork.id, "CH-3B-clinic");
+  const afterLead = traverse(chenYingzhenHalfStory, [
+    ...screening.slice(0, 3),
+    byId("CH-3A", "ch3a-lead"),
+  ]);
+  assert.equal(afterLead.current?.fork.id, "CH-3B-screening");
 });

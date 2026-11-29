@@ -83,6 +83,9 @@ export default function Experience() {
   const [auth, setAuth] = useState<AuthStatus>({ configured: false });
   const [login, setLogin] = useState<"draw" | "account" | null>(null);
   const [motionPaused, setMotionPaused] = useState(false);
+  // 进入新章时弹一次章节标题卡，强化"翻章"的感觉。
+  const [chapterIntro, setChapterIntro] = useState<{ index: number; title: string } | null>(null);
+  const lastChapterRef = useRef<number | null>(null);
   const pendingDraw = useRef<(() => void) | null>(null);
   const guestDrawAllowed = useRef(false);
   const runId = useRef<string | null>(null);
@@ -135,8 +138,34 @@ export default function Experience() {
   const chapter = path.chapterJustCompleted
     ? story.chapters[path.completedChapterIndex ?? 0]
     : readerChapter;
+  // 进章末：把碎片区滚进视口，动画才会被看到（否则在屏幕外播完）。
+  useEffect(() => {
+    if (view !== "chapter") return;
+    const t = setTimeout(() => {
+      // 直接滚到碎片卡，保证它"首次露出"时动画才开始播。
+      const target =
+        document.querySelector(".chapter-recap .fragment-pop") ??
+        document.querySelector(".chapter-recap .radar");
+      target?.scrollIntoView({ block: "center", behavior: "smooth" });
+    }, 120);
+    return () => clearTimeout(t);
+  }, [view, path.chapterJustCompleted]);
+  // 章节切换时弹标题卡（阅读页生效）：让"翻到下一章"有明确的视觉断点。
+  useEffect(() => {
+    if (view !== "read") return;
+    if (lastChapterRef.current === readerChapterIndex) return;
+    lastChapterRef.current = readerChapterIndex;
+    setChapterIntro({ index: readerChapterIndex, title: readerChapter.title });
+    const timer = setTimeout(() => setChapterIntro(null), 1800);
+    return () => clearTimeout(timer);
+  }, [view, readerChapterIndex, readerChapter.title]);
   const fragments = earnedFragments(story, choices);
   const flags = new Set(choices.flatMap((c) => c.sets));
+  // 章末页显示刚走完那一章的编号与本章碎片维度。
+  const recapIndex = path.chapterJustCompleted
+    ? (path.completedChapterIndex ?? 0)
+    : readerChapterIndex;
+  const lastFragment = fragments[fragments.length - 1];
   const choiceCount = useRef(choices.length);
   choiceCount.current = choices.length;
   const totalCount = useRef(totalChoices);
@@ -259,6 +288,7 @@ export default function Experience() {
     go(after.chapterJustCompleted ? "chapter" : after.finished ? "ending" : "read");
   };
   return (
+    <>
     <main
       className={
         "museum immersive screen-" +
@@ -439,7 +469,9 @@ export default function Experience() {
                 {fork.options.map((o, i) => (
                   <button key={o.id} onClick={() => setFeedback(o)}>
                     <span>0{i + 1}</span>
-                    {o.text}
+                    <span className="opt-body">
+                      <strong>{o.text}</strong>
+                    </span>
                     <b>↗</b>
                   </button>
                 ))}
@@ -447,13 +479,38 @@ export default function Experience() {
               <p className="muted small">每个选择都有获得，也有代价。</p>
             </>
           ) : (
-            <div className="coach" aria-live="polite">
+            <div className="coach choice-feedback" aria-live="polite">
               <p className="eyebrow">
                 选择之后 · {info[feedback.dimension].label}
+                {feedback.direction === "up" ? " ↑" : " ↓"}
               </p>
               <h3>{feedback.text}</h3>
+              <div className="delta-chips">
+                {Object.entries(feedback.deltas)
+                  .filter(([, v]) => v)
+                  .map(([d, v]) => (
+                    <span key={d} className={(v ?? 0) > 0 ? "up" : "down"}>
+                      {info[d as keyof typeof info].label}
+                      {(v ?? 0) > 0 ? " +" : " "}
+                      {v}
+                    </span>
+                  ))}
+              </div>
               <p>{feedback.reason}</p>
-              <p className="muted">代价：{feedback.cost}</p>
+              <div className="feedback-grid">
+                <div>
+                  <small>获得</small>
+                  <p>{feedback.gain ?? "—"}</p>
+                </div>
+                <div>
+                  <small>代价</small>
+                  <p>{feedback.cost}</p>
+                </div>
+                <div>
+                  <small>仍然未知</small>
+                  <p>{feedback.unknown ?? "—"}</p>
+                </div>
+              </div>
               <button className="primary" onClick={next}>
                 继续这段人生 →
               </button>
@@ -462,22 +519,56 @@ export default function Experience() {
         </section>
       )}
       {view === "chapter" && (
-        <section className="reader">
+        <section className="reader chapter-recap">
           <p className="eyebrow">A MOMENT TO LOOK BACK</p>
-          <h1>{chapter.title} · 章末回望</h1>
+          <div className="recap-head">
+            <span className="chapter-number">
+              {String(recapIndex + 1).padStart(2, "0")}
+            </span>
+            <h1>{chapter.title}</h1>
+            <p className="recap-label">章末回望</p>
+          </div>
           <Radar choices={choices} name={story.card.name} />
           <p className="muted center small">
             五维描述{story.card.name}的处境，不是你的分数。
           </p>
           <div className="coach">
             <span>✧ 一点回望</span>
-            <p>{chapter.coachDefault}</p>
+            <p>
+              {(lastFragment && chapter.coach[lastFragment]) ||
+                chapter.coachDefault}
+            </p>
           </div>
-          <p className="fragment-earned">
-            ✦ 收集到一枚「{info[fragments[fragments.length - 1]].label}」碎片
-          </p>
+          {lastFragment && (
+            <div
+              className="fragment-pop"
+              ref={(el) => {
+                if (!el) return;
+                const io = new IntersectionObserver(
+                  (entries) => {
+                    entries.forEach((entry) => {
+                      if (entry.isIntersecting) {
+                        entry.target.classList.add("is-inview");
+                        io.disconnect();
+                      }
+                    });
+                  },
+                  { threshold: 0.35 },
+                );
+                io.observe(el);
+              }}
+            >
+              <span className="fragment-star" aria-hidden="true">
+                ✦
+              </span>
+              <div>
+                <small>获得一枚碎片</small>
+                <strong>{info[lastFragment].label}</strong>
+              </div>
+            </div>
+          )}
           <p className="muted small">
-            取本章最常出现的维度；三次各不同时，以最后一次为准。
+            碎片取本章最常出现的维度；各维度次数相同时，以最后一次为准。
           </p>
           <button
             className="primary"
@@ -574,5 +665,14 @@ export default function Experience() {
         />
       )}
     </main>
+    {chapterIntro && (
+      <div className="chapter-intro" aria-hidden="true">
+        <div className="chapter-intro-inner">
+          <span>CHAPTER {String(chapterIntro.index + 1).padStart(2, "0")}</span>
+          <strong>{chapterIntro.title}</strong>
+        </div>
+      </div>
+    )}
+    </>
   );
 }
