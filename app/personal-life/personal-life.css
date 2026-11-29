@@ -8,13 +8,13 @@
   color: var(--ink);
   overflow-wrap: anywhere;
 }
-.pl-shell h2, .pl-shell h3, .pl-shell blockquote { font-family: var(--serif); }
+.pl-shell h2, .pl-shell h3:not(.hall-card *, .coach *), .pl-shell blockquote { font-family: var(--serif); }
 .pl-shell .pl-prologue h1 { font-size: clamp(2rem, 6vw, 4rem); line-height: 1.22; margin: .35em 0; letter-spacing: .035em; }
 .pl-shell h2 { font-size: clamp(1.35rem, 4vw, 2.1rem); line-height: 1.35; margin: 0 0 1.05rem; }
-.pl-shell h3 { font-size: clamp(1.06rem, 3vw, 1.4rem); margin: 0 0 .55rem; }
-.pl-shell p, .pl-shell li, .pl-shell dd { line-height: 1.82; }
+.pl-shell h3:not(.hall-card *, .coach *) { font-size: clamp(1.06rem, 3vw, 1.4rem); margin: 0 0 .55rem; }
+.pl-shell p:not(.prose, .prose *, .hall-card *, .coach *), .pl-shell li, .pl-shell dd:not(.hall-card *) { line-height: 1.82; }
 .pl-scroll, .pl-reader, .pl-library { font-size: var(--pl-reading-size, 18px); }
-.pl-shell p { margin: .62em 0 1em; }
+.pl-shell p:not(.prose, .prose *, .hall-card *, .coach *) { margin: .62em 0 1em; }
 .pl-shell .primary, .pl-shell .secondary { display: inline-flex; align-items: center; min-height: 44px; padding: .65rem 1.1rem; font-size: 1rem; white-space: normal; }
 .pl-link, .pl-legend button, .pl-axis button {
   min-height: 44px; padding: .45rem; background: transparent; border: 0; color: inherit; font: inherit;
@@ -85,7 +85,6 @@
 .pl-history details { padding-inline-start: 1em; }
 .pl-library { max-width: 43rem; margin: 0 auto; }
 .pl-reader .prose { font-size: var(--pl-reading-size, 18px); }
-.pl-shell .reader .options { margin-top: 1.1rem; }
 .pl-shell .reader .progress i { background: linear-gradient(90deg, var(--accent-soft), var(--accent)); }
 .pl-story-intro { display: grid; grid-template-columns: minmax(0, 17rem) minmax(0, 1fr); gap: clamp(1.2rem, 4vw, 2.4rem); align-items: start; }
 .pl-story-intro .hall-card { min-width: 0; }
