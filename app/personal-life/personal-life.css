@@ -105,3 +105,32 @@
   .pl-brief dd { margin-bottom: .45em; }
 }
 @media (prefers-reduced-motion: reduce) { .pl-motion .pl-scroll { animation: none; } }
+
+.pl-entry, .pl-create, .pl-departure { margin: 0 auto 2.5rem; max-width: 49rem; }
+.pl-entry-copy, .pl-ritual-intro { padding: clamp(1.4rem, 5vw, 3.3rem); border: 1px solid var(--pl-fine); border-radius: 4rem 1rem; background: radial-gradient(ellipse at top left, #eadcf7, #fbf7fb 68%); }
+.pl-entry-copy p { max-width: 40rem; }
+.pl-example, .pl-job-row, .pl-library > section { padding-block: 1.2rem; border-bottom: 1px solid var(--pl-fine); }
+.pl-job-row, .pl-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; }
+.pl-shell fieldset { padding: 0; margin: 1.5rem 0 0; border: 0; min-inline-size: 0; }
+.pl-create label, .pl-departure label, .pl-replay-intention { display: grid; gap: .3rem; margin: .85rem 0; font-size: 1rem; }
+.pl-shell label.pl-consent { display: flex; align-items: flex-start; gap: .65rem; }
+.pl-shell .pl-consent input { flex: 0 0 auto; margin-top: .3rem; }
+.pl-shell :is(input:not([type=checkbox]), select, textarea) {
+  width: 100%; min-width: 0; border: 1px solid var(--pl-fine); border-radius: .65rem;
+  padding: .68rem .8rem; font: inherit; font-size: 1rem; color: inherit; background: #fffaff;
+}
+.pl-shell input[type=range] { accent-color: var(--pl-violet); }
+.pl-shell [aria-pressed=true].secondary { background-color: var(--pl-mist); border-color: var(--pl-violet); }
+.pl-shell :disabled { opacity: .62; cursor: not-allowed; }
+.pl-fields, .pl-character { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem 1.3rem; }
+.pl-character { grid-template-columns: minmax(0, 10rem) minmax(0, 1fr); align-items: center; }
+.pl-character .primary { margin-top: 1rem; }
+.pl-card-hand { display: grid; grid-template-columns: repeat(3, minmax(0, 7rem)); gap: .6rem; margin: 1.2rem 0; }
+.pl-card-back { position: relative; aspect-ratio: 2 / 3; border-radius: 1.25rem .5rem; border: 1px solid #aa90bd; background: radial-gradient(ellipse, #ede2f7, #ba9bce); color: #4c3067; font-size: 2rem; }
+.pl-card-back::before { position: absolute; content: ""; inset: 8%; border: 1px solid #8d6da3; border-radius: inherit; pointer-events: none; }
+.pl-card-reading { max-width: 38rem; border-inline-start: 2px solid #a281bb; padding-inline-start: 1.1rem; }
+.pl-card-symbol { font-size: 2.25rem; color: var(--pl-violet); }
+.pl-card-reading blockquote, .pl-reader blockquote { background: #f5ecf9; padding: 1rem; margin: 1rem 0; border-top: 1px solid var(--pl-fine); }
+.pl-ritual-intro + fieldset > details, .pl-create details { margin-block: 1.25rem; }
+.pl-library > section .pl-replay-intention { max-width: 23rem; }
+@media (max-width: 540px) { .pl-fields { grid-template-columns: 1fr; } .pl-character { grid-template-columns: minmax(0, 6rem) minmax(0, 1fr); } }

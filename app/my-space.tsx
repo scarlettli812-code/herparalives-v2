@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { useState } from "react";
 import { storyCatalog } from "@/content/stories/catalog";
 import { DIMENSIONS, DIMENSION_INFO } from "@/lib/dimensions";
@@ -86,6 +87,7 @@ export default function MySpace({
           <span>抵达过的结局</span>
         </p>
       </div>
+      <Link className="text-action" href="/personal-life">我的人生与私人回望</Link>
       <div className="my-tabs" role="tablist" aria-label="我的收藏">
         <button
           id="fragment-tab"
