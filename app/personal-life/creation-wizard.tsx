@@ -6,7 +6,7 @@ import {
   type CoachClarification, type Creation, type Issue, type Profile,
 } from "@/lib/personal-creation";
 import {
-  composeSituation, demoProfile, groundProfile, inferCategory, isStockQuestion, respondAsCoach, type CreationNotes,
+  composeSituation, demoProfile, groundProfile, inferCategory, respondAsCoach, type CreationNotes,
 } from "@/lib/personal-coach";
 import type { GenerationSummary } from "@/server/personal-generation-store";
 import { launchRequest } from "./launch-request";
@@ -110,13 +110,7 @@ export default function CreationWizard({ id, draft, remaining, modelAvailable, d
       let value = local;
       try {
         const response = await launchRequest<{ value: CoachClarification }>({ action: "coach", consent, issue, answers: nextAnswers });
-        const modelQuestion = response.value.question;
-        const rephrases = !nextAnswers.some(({ question }) => question === modelQuestion);
-        value = {
-          ...response.value,
-          question: nextAnswers.length >= 3 ? ""
-            : isStockQuestion(modelQuestion) || !rephrases ? local.question : modelQuestion,
-        };
+        value = response.value;
       } catch { value = local; }
       applyCoach(nextAnswers, value);
     });

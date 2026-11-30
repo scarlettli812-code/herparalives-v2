@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { creationSchema, situationGap } from "./personal-creation.ts";
-import { adaptPersonalPremise, demoProfile, groundProfile, isStockQuestion, respondAsCoach } from "./personal-coach.ts";
+import { creationSchema, issueSchema, situationGap } from "./personal-creation.ts";
+import { adaptPersonalPremise, demoProfile, groundProfile, isStockQuestion, normalizeCoachClarification, respondAsCoach } from "./personal-coach.ts";
 import { sampleStory } from "../content/stories/sample.ts";
 
 test("a short note asks for length, and a long empty note names what is missing", () => {
@@ -107,4 +107,18 @@ test("the local Coach carries the replies into the confirmed direction and stops
   assert.equal(summary.question, "");
   assert.match(summary.explorationTheme, /顶一次班/);
   assert.match(summary.explorationTheme, /半天要留给写作/);
+});
+
+test("the AI Coach replaces a long hypothetical question and wraps up after two useful replies", () => {
+  const issue = issueSchema.parse({ category: "职业与发展", situation: "印刷店邀请我接新店管理工作，但我也想继续周三晚上的版画课，不知道能不能试一个月。" });
+  const model = { question: "她会误会你吗？如果你留下，那些没刻完的木板会让你想起什么？",
+    originalQuestion: "我想试一个月，同时保住版画课。", explorationTheme: "先确定周三能否轮班。" };
+  const first = normalizeCoachClarification(model, issue, []);
+  assert.notEqual(first.question, model.question);
+  const final = normalizeCoachClarification(model, issue, [
+    { question: first.question, answer: "同事只愿意轮一次周三。" },
+    { question: "哪一晚最需要换班？", answer: "开学第一周不能缺席。" },
+  ]);
+  assert.equal(final.question, "");
+  assert.equal(final.explorationTheme, model.explorationTheme);
 });

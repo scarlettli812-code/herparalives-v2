@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { coachSchema, confirmedCreation, creationActionSchema, needsSafetySupport, profileSchema, redactFields } from "@/lib/personal-creation";
+import { coachSchema, confirmedCreation, creationActionSchema, needsSafetySupport, profileSchema, redactFields, situationFeedback } from "@/lib/personal-creation";
+import { normalizeCoachClarification } from "@/lib/personal-coach";
 import { assemblePersonalStory, blueprintSchema, chapterOutputSchema, endingRequirements,
   GENERATION_VERSION, graphContract, validBlueprint, validChapter } from "@/lib/personal-generation";
 import { currentSession } from "@/server/auth";
@@ -115,14 +116,21 @@ export async function POST(request: Request) {
       const out = await privateModel(userId, "coach", ASSESS_PROMPT, redactFields({ situation: data.situation }), assessSchema,
         { timeoutMs: 15000, maxTokens: 180 });
       if (!out.ok) return fail("这会儿没能看清这段话，可以再补一两句具体的事。", out.error.code === "limited" ? 429 : 503);
-      return response({ value: redactFields(out.data) });
+      const value = out.data.ok || !situationFeedback(data.situation) ? { ok: true, missing: "" } : out.data;
+      return response({ value: redactFields(value) });
     }
-    if (data.action === "coach" || data.action === "profile") {
+    if (data.action === "coach") {
       if (!llmConfigured()) return fail("这会儿还不能代为往下问，你可以自己写。", 503);
       const input = redactFields(data);
-      const out = data.action === "coach"
-        ? await privateModel(userId, "coach", CLARIFY_PROMPT, input, coachSchema, { timeoutMs: 18000, maxTokens: 500 })
-        : await privateModel(userId, "profile", PROFILE_PROMPT, input, profileSchema, { timeoutMs: 25000, maxTokens: 950 });
+      const out = await privateModel(userId, "coach", CLARIFY_PROMPT, input, coachSchema, { timeoutMs: 18000, maxTokens: 500 });
+      if (!out.ok) return fail(out.error.code === "limited" ? "这会儿问得太多了，请先自己写，或稍后再试。" : "这一问没有接住，你可以自己写，或再试一次。",
+        out.error.code === "limited" ? 429 : 503);
+      return response({ value: normalizeCoachClarification(redactFields(out.data), input.issue, input.answers) });
+    }
+    if (data.action === "profile") {
+      if (!llmConfigured()) return fail("这会儿还不能代为往下问，你可以自己写。", 503);
+      const input = redactFields(data);
+      const out = await privateModel(userId, "profile", PROFILE_PROMPT, input, profileSchema, { timeoutMs: 25000, maxTokens: 950 });
       if (!out.ok) return fail(out.error.code === "limited" ? "这会儿问得太多了，请先自己写，或稍后再试。" : "这一问没有接住，你可以自己写，或再试一次。",
         out.error.code === "limited" ? 429 : 503);
       return response({ value: redactFields(out.data) });

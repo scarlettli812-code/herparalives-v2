@@ -1,4 +1,4 @@
-import type { LifeNotes, Profile } from "./personal-creation.ts";
+import type { CoachClarification, Issue, LifeNotes, Profile } from "./personal-creation.ts";
 import type { PersonalStory } from "./personal-reflection.ts";
 import { THEMES } from "./personal-creation.ts";
 
@@ -31,6 +31,17 @@ export function isThin(text: string) {
 
 export function isStockQuestion(question: string) {
   return stockQuestion.test(question.trim());
+}
+
+export function normalizeCoachClarification(value: CoachClarification, issue: Issue, answers: CoachTurn[]): CoachClarification {
+  const question = value.question.trim();
+  if (answers.length >= 3 || answers.filter(({ answer }) => substantiveAnswer(answer)).length >= 2)
+    return { ...value, question: "" };
+  const repeated = answers.some((turn) => turn.question.trim() === question);
+  const multiple = (question.match(/[？?]/g)?.length ?? 0) > 1;
+  if (question.length > 65 || multiple || repeated || isStockQuestion(question))
+    return { ...value, question: respondAsCoach({ ...issue, answers }).question };
+  return value;
 }
 
 export function keywords(text: string) {
