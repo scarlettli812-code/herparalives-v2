@@ -42,7 +42,7 @@ export const claimedJob = (value: unknown) => jobSchema.parse(value);
 export async function privateModel<T>(
   userId: string, kind: "coach" | "profile" | "blueprint" | "chapter" | "audit" | "reflection",
   prompt: string, input: unknown, schema: z.ZodType<T>,
-  options: { maxTokens: number; timeoutMs: number; model?: string },
+  options: { maxTokens?: number; timeoutMs: number; model?: string; structuredSchemaName?: string },
 ): Promise<LlmResult<T> | { ok: false; error: { code: "limited" } }> {
   const id = await privateRest("rpc/claim_personal_model_call", "POST", { owner_id: userId, call_kind: kind });
   if (typeof id !== "number" && typeof id !== "string") return { ok: false, error: { code: "limited" } };

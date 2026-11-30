@@ -7,7 +7,7 @@ import {
 import { INTENTIONS, needsSafetySupport, redact, redactFields } from "@/lib/personal-creation";
 import { privateModel, updateGeneration } from "@/server/personal-generation-store";
 import { currentSession } from "@/server/auth";
-import { llmConfigured } from "@/server/llm";
+import { llmConfigured, reviewModel } from "@/server/llm";
 import { PERSONAL_COACH_PROMPT } from "@/server/personal-coach-prompt";
 import {
   claimReflection, createPrivateJourney, finishReflection, loadPrivateJourney, privateFragments, privateLibrary,
@@ -163,7 +163,7 @@ export async function POST(request: Request) {
             alternatives: alternatives.map(({ id, text, gain, cost, unknown }) => ({ id, text, gain, cost, unknown })),
           })),
           ...(body.includeNote && journey.reflection_note?.note && { userNote: journey.reflection_note.note }),
-        }), reflectionSchema, { timeoutMs: 90000, maxTokens: 4300 });
+        }), reflectionSchema, { timeoutMs: 90000, model: reviewModel(), structuredSchemaName: "personal_reflection" });
         if (model.ok) report = validateReflection(redactFields(model.data), facts);
       } catch {
         // Provider and validation details can include private material.

@@ -1,5 +1,5 @@
 import "server-only";
-import type { z } from "zod";
+import { z } from "zod";
 
 // Shared client for OpenAI-compatible chat endpoints (Alibaba Bailian DashScope by default).
 // The API key is read from the server environment only — it must never appear in
@@ -38,11 +38,16 @@ export function structuredModel(): string {
   return process.env.QWEN_STRUCTURED_MODEL || "qwen-plus";
 }
 
+export function reviewModel(): string {
+  return process.env.QWEN_REVIEW_MODEL || "qwen3.7-flash";
+}
+
 type ChatOpts<T> = {
   model?: string;
   temperature?: number;
   maxTokens?: number;
   schema?: z.ZodType<T>;
+  structuredSchemaName?: string;
   timeoutMs?: number;
   maxAttempts?: number;
   enableThinking?: boolean;
@@ -126,6 +131,10 @@ export async function chatJSON<T>(system: string, user: string, opts?: ChatOpts<
   };
   const timeoutMs = Math.max(1_000, opts?.timeoutMs ?? TIMEOUT_MS);
   const maxAttempts = Math.min(3, Math.max(1, opts?.maxAttempts ?? MAX_ATTEMPTS));
+  const strictFormat = opts?.structuredSchemaName && opts.schema && {
+    type: "json_schema",
+    json_schema: { name: opts.structuredSchemaName, strict: true, schema: z.toJSONSchema(opts.schema) },
+  };
   const baseBody: Record<string, unknown> = {
     model: opts?.model || structuredModel(),
     messages: [
@@ -133,8 +142,8 @@ export async function chatJSON<T>(system: string, user: string, opts?: ChatOpts<
       { role: "user", content: user },
     ],
     temperature: opts?.temperature ?? 0.9,
-    max_tokens: opts?.maxTokens ?? MAX_TOKENS,
-    response_format: { type: "json_object" },
+    ...(!strictFormat && { max_tokens: opts?.maxTokens ?? MAX_TOKENS }),
+    response_format: strictFormat || { type: "json_object" },
   };
   if (opts?.enableThinking !== undefined) {
     baseBody.enable_thinking = opts.enableThinking;
